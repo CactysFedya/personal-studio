@@ -198,7 +198,26 @@ export function Preferences() {
           ))}
         </>
       )}
-      {match("Интеграции") && <p>Почта, GitHub, GitLab и ИИ не подключены.</p>}
+      {match("Интеграции") && (
+        <p>
+          Доступны локальные EML и JSON, а также запросы к Ollama по
+          подтверждению.
+        </p>
+      )}
+      {match("ИИ Ollama") && (
+        <>
+          <h3>Локальный ассистент</h3>
+          <p>
+            Ollama · 127.0.0.1:11434 · Укажите установленную локальную модель из
+            ollama list. Оставьте поле пустым, чтобы отключить запросы.
+          </p>
+          <input
+            placeholder="Имя модели Ollama"
+            value={s.prefs.model || ""}
+            onChange={(e) => s.pref("model", e.target.value)}
+          />
+        </>
+      )}
       {match("Уведомления") && (
         <label>
           <Checkbox
@@ -313,7 +332,7 @@ export function Preferences() {
           </Button>
         </>
       )}
-      {["Почтовые аккаунты", "GitHub/GitLab", "ИИ"].filter(match).map((x) => (
+      {["Почтовые аккаунты", "GitHub/GitLab"].filter(match).map((x) => (
         <p key={x}>
           {x} · подключение пока недоступно. Данные не отправляются.
         </p>

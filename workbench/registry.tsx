@@ -1,3 +1,5 @@
+import { Message, Inbox } from "../modules/inbox";
+import { Repositories, RepositoryItem } from "../modules/repositories";
 import type { ComponentType } from "react";
 import { pages, type RecordItem as R } from "../model";
 import type { useStudio } from "./controller";
@@ -19,7 +21,7 @@ import {
   Ideas,
 } from "../modules/cards";
 import { NoteCard, Notes, DocumentCard, Documents } from "../modules/library";
-import { Navigation, Assistant, Explorer, Offline } from "./panels";
+import { Navigation, Assistant, Explorer } from "./panels";
 type Studio = ReturnType<typeof useStudio>;
 type Definition = {
   view: ComponentType;
@@ -132,8 +134,10 @@ registerWorkspace("documents", {
   opening: "preview",
 });
 registerWorkspace("mail", {
-  view: () => <Offline type="mail" />,
-  ready: false,
+  view: Inbox,
+  card: Message,
+  inspector: Fields,
+  menu: remind,
   filters: [
     "Все входящие",
     "Непрочитанные",
@@ -146,8 +150,10 @@ registerWorkspace("mail", {
   settings: "Почтовые аккаунты",
 });
 registerWorkspace("repos", {
-  view: () => <Offline type="repos" />,
-  ready: false,
+  view: Repositories,
+  card: RepositoryItem,
+  inspector: Fields,
+  menu: remind,
   filters: ["GitHub", "GitLab", "Избранное"],
   settings: "GitHub/GitLab",
 });

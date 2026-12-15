@@ -368,3 +368,48 @@ option {
     min-height: 31px;
   }
 }
+.reading {
+  display: grid;
+  grid-template-columns: minmax(180px, 30%) minmax(0, 1fr);
+  gap: 20px;
+  border-top: 1px solid var(--line);
+  margin-top: 16px;
+  padding-top: 12px;
+}
+.reading > div:first-child {
+  border-right: 1px solid var(--line);
+  padding-right: 10px;
+}
+.reading > div:first-child button {
+  width: 100%;
+  overflow-wrap: anywhere;
+  min-height: 32px;
+}
+.message pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+[role="alert"] {
+  color: var(--danger);
+}
+@container (max-width:600px) {
+  .reading {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.assistant :is(select, textarea) {
+  display: block;
+  width: 100%;
+  margin: 12px 0;
+}
+.assistant pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 36vh;
+  overflow: auto;
+  background: var(--panel);
+  padding: 8px;
+}
+.assistant p {
+  font-size: 12px;
+}

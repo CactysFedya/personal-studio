@@ -1,3 +1,4 @@
+import { unread } from "./inbox";
 import { useState } from "react";
 import { useStudio } from "../workbench/controller";
 import { Rows } from "../workbench/rows";
@@ -63,6 +64,8 @@ export function Dashboard() {
     tasks,
     calendar: events,
     attention,
+    mail: s.data.filter(unread),
+    repos: s.data.filter((r) => r.type === "repos"),
     students: team("Студент"),
     staff: team("Сотрудник"),
     projects: s.data.filter((r) => r.type === "projects" && !r.done),
@@ -74,6 +77,7 @@ export function Dashboard() {
       ),
   };
   function go(key: string) {
+    if (key === "mail") return s.navigate("mail", "Непрочитанные");
     if (key === "calendar") s.focusDay(today);
     if (key === "tasks" || key === "attention" || key === "done") {
       s.filter("tasksSearch", "");
@@ -97,7 +101,13 @@ export function Dashboard() {
     ["tasks", "Задачи", tasks.length],
     ["done", "Выполнено", tasks.filter((x) => x.done).length],
     ["calendar", "События", events.length],
-    ["mail", "Непрочитанные", "—"],
+    [
+      "mail",
+      "Непрочитанные",
+      s.data.some((x) => x.type === "mail" && x.status !== "Черновики")
+        ? data.mail.length
+        : "—",
+    ],
     ["attention", "Просрочено", late.length],
   ] as const;
   return (
@@ -160,7 +170,15 @@ export function Dashboard() {
               {!rows ? (
                 <p>Нет подключённых аккаунтов</p>
               ) : !rows.length ? (
-                <p>{key === "attention" ? "Срочных дел нет" : "Нет записей"}</p>
+                <p>
+                  {key === "attention"
+                    ? "Срочных дел нет"
+                    : key === "mail"
+                      ? "Нет непрочитанных локальных писем · Без синхронизации"
+                      : key === "repos"
+                        ? "Нет локальных снимков"
+                        : "Нет записей"}
+                </p>
               ) : key === "calendar" ? (
                 rows.slice(0, limit).map((r) => (
                   <button

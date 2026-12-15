@@ -1,3 +1,4 @@
+import { useConversation } from "../modules/assistant";
 import { createContext, useState, useRef, useEffect, useContext } from "react";
 import type { DockviewApi } from "dockview-react";
 import { modules, pages, item, day, type RecordItem as R } from "../model";
@@ -19,6 +20,7 @@ export function saved<T>(key: string, initial: T) {
 export const Store = createContext<ReturnType<typeof controller>>(null!);
 export const useStudio = () => useContext(Store);
 export function controller() {
+  const conversation = useConversation();
   const [pending, draft] = useState<R | null>(null),
     [recent, visit] = saved<string[]>("recent", []),
     [prefs, setPrefs] = saved<Record<string, string>>("preferences", {}),
@@ -96,6 +98,13 @@ export function controller() {
   const title = (id: string) =>
     get(id)?.title || page(id)?.title || "Без названия";
   function open(id: string, split = false, label = title(id)) {
+    const rec = get(id);
+    if (
+      rec?.type === "mail" &&
+      rec.status === "Все входящие" &&
+      rec.meta?.read !== "1"
+    )
+      update(rec, { meta: { ...rec.meta, read: "1" } });
     if (id === "today" || id === "inbox") {
       filter("tasks", id === "today" ? "Сегодня" : "Входящие");
       id = "tasks";
@@ -419,6 +428,7 @@ export function controller() {
     api.onDidLayoutChange(sync);
   }
   return {
+    conversation,
     dirty,
     pending,
     draft,

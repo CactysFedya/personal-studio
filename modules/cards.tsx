@@ -254,6 +254,8 @@ export function ProjectList({ rows }: { rows: R[] }) {
   );
 }
 const types: Record<string, string> = {
+  Встречи: "calendar",
+  Проекты: "projects",
   Задачи: "tasks",
   Люди: "people",
   Документы: "documents",
@@ -305,6 +307,8 @@ function Related({ r, person }: Props & { person: boolean }) {
                 "Обзор",
                 "Задачи",
                 "ВКР и НИР",
+                "Встречи",
+                "Проекты",
                 "Переписка",
                 "Документы",
                 "Репозитории",
@@ -378,6 +382,9 @@ function Related({ r, person }: Props & { person: boolean }) {
         <Lines r={r} field="checklist" title={r.milestone || "Этапы"} />
       ) : (
         <>
+          {kind === "calendar" && (
+            <Button onClick={() => add("calendar")}>Назначить встречу</Button>
+          )}
           {kind === "notes" && (
             <button onClick={() => add(kind)}>Создать заметку</button>
           )}
@@ -427,7 +434,14 @@ export function People() {
           className="primary"
           onClick={() =>
             s.add("people", "", undefined, {
-              meta: f === "Все" ? {} : { role: f },
+              meta:
+                f === "Все"
+                  ? {}
+                  : s.data.some(
+                        (x) => x.type === "people" && x.meta?.group === f,
+                      )
+                    ? { group: f }
+                    : { role: f },
             })
           }
         >
@@ -564,6 +578,7 @@ export function Ideas() {
       (x) =>
         x.type === "ideas" &&
         (f === "Все" ||
+          f === "category:" + x.meta?.category ||
           (x.status || "Входящие") === f ||
           (f.startsWith("#") && x.tags?.includes(f.slice(1)))),
     );
@@ -577,7 +592,11 @@ export function Ideas() {
           className="primary"
           onClick={() =>
             s.add("ideas", "", undefined, {
-              status: f === "Все" || f.startsWith("#") ? "Входящие" : f,
+              meta: f.startsWith("category:") ? { category: f.slice(9) } : {},
+              status:
+                f === "Все" || f.startsWith("category:") || f.startsWith("#")
+                  ? "Входящие"
+                  : f,
             })
           }
         >

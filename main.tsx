@@ -227,7 +227,9 @@ function Shell() {
             ))}
           <i />
           <button
-            title="Помощник · без модели"
+            title={
+              s.prefs.model ? "Помощник · Ollama" : "Помощник · без модели"
+            }
             onClick={() => {
               if (s.ref.current?.getPanel("assistant")) s.open("assistant");
               else {

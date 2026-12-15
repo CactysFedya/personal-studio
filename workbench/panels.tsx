@@ -177,6 +177,22 @@ export function Navigation() {
           </Section>
         </>
       )}
+      {type === "repos" && (
+        <Section title="Локальные снимки">
+          {[
+            ...new Set(
+              records.map((r) => r.meta?.provider + "/" + r.meta?.repo),
+            ),
+          ].map((x) => option("repo:" + x, x))}
+        </Section>
+      )}
+      {type === "ideas" && (
+        <Section title="Категории">
+          {[...new Set(records.map((r) => r.meta?.category))].map(
+            (x) => x && option("category:" + x, x),
+          )}
+        </Section>
+      )}
       {type === "projects" && (
         <Section title="Дерево проектов">
           <TreeView items={records} render={leaf} />
@@ -309,56 +325,7 @@ export function Bottom() {
     </>
   );
 }
-export function Assistant() {
-  const s = useStudio(),
-    [source, S] = saved("source", "");
-  return (
-    <div className="assistant">
-      <h3>
-        <Bot />
-        Ассистент
-        <i />
-        {s.assistant && (
-          <button onClick={() => s.open("assistant")}>
-            <ArrowUpRight />
-          </button>
-        )}
-      </h3>
-      <p>Модель не подключена. Данные не передаются. Изменения запрещены.</p>
-      Источник
-      <select value={source} onChange={(e) => S(e.target.value)}>
-        <option value="">Без контекста</option>
-        {s.data.map((x) => (
-          <option key={x.id} value={x.id}>
-            {x.title}
-          </option>
-        ))}
-      </select>
-      {source && <p>{s.get(source)?.body}</p>}
-    </div>
-  );
-}
-export function Offline({ type }: { type: string }) {
-  const s = useStudio(),
-    mail = type === "mail";
-  return (
-    <>
-      <h1>{s.title(type)}</h1>
-      <h3>{s.filters[type] || moduleFor(type)?.filters?.[0]}</h3>
-      <p>
-        {mail
-          ? "Нет подключённых аккаунтов. Получение и отправка писем пока недоступны."
-          : "Нет подключённых репозиториев. Синхронизация GitHub и GitLab ещё не реализована."}
-      </p>
-      <button
-        onClick={() => s.navigate("settings", moduleFor(type)!.settings!)}
-      >
-        <Settings />
-        Параметры интеграции
-      </button>
-    </>
-  );
-}
+export { Assistant } from "../modules/assistant";
 export function Explorer({ favorites }: { favorites: boolean }) {
   const s = useStudio();
   return (

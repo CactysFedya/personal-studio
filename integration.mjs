@@ -43,6 +43,16 @@ try {
       .waitFor();
   };
   await sync();
+  const revisionBefore = (await (await fetch(url + "/api/workspace")).json())
+    .revision;
+  await p.getByText("Новая задача").click();
+  await p.locator("dialog input").first().fill("Отменённая задача");
+  await p.keyboard.press("Escape");
+  await sync();
+  assert.equal(
+    (await (await fetch(url + "/api/workspace")).json()).revision,
+    revisionBefore,
+  );
   await p.getByText("Новая задача").click();
   await p.getByPlaceholder("Название").fill("Личная запись");
   await p.getByLabel("Напомнить", { exact: true }).fill("2020-01-01T10:00");
@@ -117,6 +127,70 @@ try {
   assert.equal(await other.locator(".bottom").count(), 0);
   await other.close();
   console.log("Kanban / timezone reload OK");
+  const nav = (title) =>
+    p.locator("nav").getByTitle(title, { exact: true }).click();
+  await nav("Почта");
+  await p
+    .getByLabel("Импорт EML")
+    .setInputFiles({
+      name: "demo.eml",
+      mimeType: "message/rfc822",
+      buffer: Buffer.from(
+        "From: demo@example.invalid\r\nSubject: Demo report\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nТестовое письмо без внешних ресурсов",
+      ),
+    });
+  await p
+    .locator(".message pre")
+    .getByText("Тестовое письмо без внешних ресурсов")
+    .waitFor();
+  await nav("Почта");
+  await p.locator(".reading button").getByText("Demo report").click();
+  await p.screenshot({ path: "screens/mail-reading.png" });
+  await p.locator(".message").getByText("Создать задачу").click();
+  await p
+    .locator("dialog")
+    .getByText("Создать задачу", { exact: true })
+    .click();
+  await sync();
+  const records = (await read()).items;
+  const email = records.find((r) => r.type === "mail");
+  assert.equal(email.meta.read, "1");
+  assert.ok(records.some((r) => r.type === "tasks" && r.link === email.id));
+  await nav("Репозитории");
+  await p.getByLabel("Репозиторий", { exact: true }).fill("demo/studio");
+  const json = {
+    name: "issues.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(
+      JSON.stringify([
+        {
+          number: 17,
+          title: "Демо · Проверка сроков",
+          user: { login: "demo" },
+          state: "open",
+          body: "Проверить срок",
+        },
+      ]),
+    ),
+  };
+  await p.getByLabel("Импорт JSON").setInputFiles(json);
+  await p.locator(".row").filter({ hasText: "Проверка сроков" }).click();
+  await p.locator(".record").getByText("Создать задачу").click();
+  await p
+    .locator("dialog")
+    .getByText("Создать задачу", { exact: true })
+    .click();
+  await sync();
+  const next = (await read()).items;
+  assert.ok(
+    next.some(
+      (r) =>
+        r.type === "tasks" &&
+        r.link === next.find((x) => x.type === "repos").id,
+    ),
+  );
+  await p.screenshot({ path: "screens/repo-issue.png" });
+  console.log("EML and JSON imports OK");
   assert.deepEqual(errors, []);
   console.log("SQLite / backup / ICS / reminders / resize OK");
 } finally {

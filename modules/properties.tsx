@@ -127,6 +127,14 @@ export function Fields({ r }: { r: R }) {
           {r.meta?.modified?.slice(0, 10)}
         </p>
       )}
+      {r.type === "mail" && r.meta?.sender && (
+        <p>Отправитель · {r.meta.sender}</p>
+      )}
+      {r.type === "repos" && (
+        <p>
+          {r.meta?.author} · {r.status}
+        </p>
+      )}
       <InspectorSection title="Основное">
         {r.type === "ideas" && (
           <>
@@ -295,7 +303,7 @@ export function Fields({ r }: { r: R }) {
         </InspectorSection>
       )}
       <InspectorSection title="Связи">
-        {(event || task || project) &&
+        {(event || task || project || ["mail", "repos"].includes(r.type)) &&
           input(
             "person",
             event ? "Участник" : "Исполнитель",
