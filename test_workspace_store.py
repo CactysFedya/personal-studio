@@ -88,3 +88,46 @@ class WorkspaceDeltaTest(unittest.TestCase):
         self.assertEqual(self.api.get("/api/workspace").json(),
                          dict(revision=7, demo=False, items=[item(x) for x in ["z","a","m"]]))
         self.assertEqual(self.api.get("/api/backup").json(), dict(items=[], demo=False))
+
+    def patch(self, revision, **changes):
+        return self.api.patch(f"/api/workspace?revision={revision}",
+                              json={"demo": False, **changes})
+
+    def test_patch_preserves_unmentioned_records_and_order(self):
+        a, b, c, d = [item(uid) for uid in "abcd"]
+        self.assertEqual(self.put(0, [a, b, c]).status_code, 200)
+        b["title"] = "Updated"
+        self.assertEqual(self.patch(1, upserts=[b]).status_code, 200)
+        self.assertEqual(self.api.get("/api/workspace").json()["items"], [a, b, c])
+        self.assertEqual(self.patch(2, upserts=[d], deletes=["a"]).status_code, 200)
+        self.assertEqual(self.api.get("/api/workspace").json()["items"], [b, c, d])
+        self.assertEqual(self.patch(3, order=["d", "b", "c"]).status_code, 200)
+        self.assertEqual(self.api.get("/api/workspace").json()["items"], [d, b, c])
+        self.assertEqual(self.patch(4, demo=True).status_code, 200)
+        self.assertTrue(self.api.get("/api/workspace").json()["demo"])
+
+    def test_patch_rejects_conflicts_atomically(self):
+        a, b = [item(uid) for uid in "ab"]
+        self.assertEqual(self.put(0, [a, b]).status_code, 200)
+        self.assertEqual(self.patch(0, deletes=["a"]).status_code, 409)
+        for changes in [
+            {"upserts": [a, a]}, {"deletes": ["a", "a"]},
+            {"upserts": [a], "deletes": ["a"]}, {"deletes": ["missing"]},
+            {"order": ["a", "a"]}, {"order": ["b"]},
+            {"upserts": [item("c", folder="missing")]},
+        ]:
+            self.assertEqual(self.patch(1, **changes).status_code, 422, changes)
+        self.assertEqual(self.api.get("/api/workspace").json(),
+                         dict(revision=1, demo=False, items=[a, b]))
+
+    def test_patch_validates_existing_external_identities_and_folders(self):
+        folder = dict(item("f"), type="folders")
+        person = dict(item("p", identities=["github:1"]), type="people")
+        self.assertEqual(self.put(0, [folder, person, item("a", folder="f")]).status_code, 200)
+        self.assertEqual(self.patch(1, deletes=["f"]).status_code, 422)
+        self.assertEqual(self.patch(1, upserts=[item("q", identities=["github:1"])]).status_code, 422)
+        self.assertEqual(self.patch(1, upserts=[item("a")], deletes=["f"]).status_code, 200)
+
+    def test_patch_initializes_empty_database(self):
+        self.assertEqual(self.patch(0, upserts=[item("a")]).status_code, 200)
+        self.assertEqual(self.api.get("/api/workspace").json()["items"], [item("a")])

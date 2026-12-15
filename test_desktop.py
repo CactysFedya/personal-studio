@@ -20,6 +20,15 @@ class DesktopTest(unittest.TestCase):
                         self.assertEqual(res.status_code,200)
                         self.assertEqual(res.headers["access-control-allow-origin"],"tauri://localhost")
                         self.assertEqual(client.get(url,headers=headers).json()["items"],[])
+                        self.assertEqual(client.patch(url+"?revision=1", json={"demo":True}).status_code,403)
+                        preflight = client.options(url, headers={"Origin":"tauri://localhost",
+                            "Access-Control-Request-Method":"PATCH",
+                            "Access-Control-Request-Headers":"authorization,content-type"})
+                        self.assertEqual(preflight.status_code,200)
+                        self.assertIn("PATCH", preflight.headers["access-control-allow-methods"])
+                        self.assertEqual(client.patch(url+"?revision=1", headers=headers,
+                            json={"demo":True}).status_code,200)
+                        self.assertTrue(client.get(url,headers=headers).json()["demo"])
                 finally:
                     proc.stdin.close()
                     proc.wait(timeout=6)

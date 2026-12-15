@@ -21,7 +21,7 @@ def run():
 
     api = CORSMiddleware(backend.app,
         allow_origins=["http://tauri.localhost","https://tauri.localhost","tauri://localhost","http://localhost:5173"],
-        allow_headers=["Authorization","Content-Type","X-Studio"],allow_methods=["GET","PUT","POST"])
+        allow_headers=["Authorization","Content-Type","X-Studio"],allow_methods=["GET","PUT","POST","PATCH"])
     with socket.socket() as sock:
         sock.bind(("127.0.0.1",0))
         sock.listen(64)

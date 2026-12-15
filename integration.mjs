@@ -21,6 +21,11 @@ const url = "http://127.0.0.1:4382";
 try {
   const p = await browser.newPage();
   const errors = [];
+  const workspacePatches = [];
+  p.on("request", (req) => {
+    if (req.method() === "PATCH" && req.url().includes("/api/workspace?"))
+      workspacePatches.push(req.postDataJSON());
+  });
   p.on("pageerror", (e) => errors.push(e.message));
   p.on("dialog", (d) => {
     console.log(d.message());
@@ -61,6 +66,12 @@ try {
   await p.keyboard.press("Control+j");
   await p.locator(".bottom").waitFor();
   await sync();
+  const created = workspacePatches.find((change) =>
+    change.upserts.some((record) => record.title === "Личная запись"),
+  );
+  assert.ok(created, "Creating a task must use PATCH");
+  assert.equal(created.upserts.length, 1, "Do not resend unrelated records");
+  assert.deepEqual(created.deletes, []);
   await p.reload();
   await p
     .locator(".bottom")

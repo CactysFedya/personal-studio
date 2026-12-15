@@ -64,6 +64,14 @@ class Bundle(BaseModel):
     items: Snapshot
 
 
+class WorkspaceChanges(BaseModel):
+    model_config = ConfigDict(strict=True, extra="forbid")
+    upserts: Snapshot = Field(default_factory=list)
+    deletes: list[str] = Field(default_factory=list, max_length=50000)
+    order: list[str] | None = Field(default=None, max_length=50000)
+    demo: bool
+
+
 codec = TypeAdapter(Bundle)
 
 
@@ -129,6 +137,42 @@ def write(items: Bundle, revision: int):
         db.execute("INSERT OR REPLACE INTO state VALUES(1,?,?)", (revision+1,items.demo))
         return {"revision": revision+1}
 
+
+
+@app.patch("/api/workspace")
+def patch_workspace(changes: WorkspaceChanges, revision: int):
+    """Apply a batch atomically; preserve snapshot validation and ordering."""
+    with closing(connect()) as db, db:
+        db.execute("BEGIN IMMEDIATE")
+        row = db.execute("SELECT revision FROM state").fetchone()
+        if revision != (row[0] if row else 0):
+            raise HTTPException(409, "Revision conflict")
+        updates = {item.id: item for item in changes.upserts}
+        deletes = set(changes.deletes)
+        if (len(updates) != len(changes.upserts)
+                or len(deletes) != len(changes.deletes)
+                or updates.keys() & deletes):
+            raise HTTPException(422, "Duplicate or conflicting changes")
+        records = {item.id: item for item in
+                   (Entry.model_validate_json(payload) for payload in payloads(db))}
+        if not deletes <= records.keys():
+            raise HTTPException(422, "Unknown deleted record")
+        for uid in deletes:
+            del records[uid]
+        records.update(updates)
+        if len(records) > 50000:
+            raise HTTPException(422, "Too many records")
+        if changes.order is not None:
+            if len(changes.order) != len(records) or set(changes.order) != records.keys():
+                raise HTTPException(422, "Invalid record order")
+            items = [records[uid] for uid in changes.order]
+        else:
+            items = list(records.values())
+        validate(items)
+        save_snapshot(db, ((r.id, r.type, r.date, r.model_dump_json(exclude_none=True))
+                           for r in items))
+        db.execute("INSERT OR REPLACE INTO state VALUES(1,?,?)", (revision+1, changes.demo))
+        return {"revision": revision+1}
 
 
 @app.post("/api/backup")
