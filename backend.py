@@ -28,6 +28,7 @@ class Entry(BaseModel):
     color: str
     star: bool
     priority: str
+    meta: dict[str, str] | None = None
     files: list[dict[str,str]] | None = None
     demo: bool | None = None
     status: str | None = None

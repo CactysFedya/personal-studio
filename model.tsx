@@ -1,4 +1,10 @@
 import {
+  Mail,
+  Lightbulb,
+  GitBranch,
+  Files,
+  Bot,
+  Compass,
   Bell,
   Palette,
   LayoutDashboard,
@@ -25,6 +31,7 @@ export type RecordItem = {
   color: string;
   star: boolean;
   priority: string;
+  meta?: Record<string, string>;
   files?: { name: string; data: string }[];
   demo?: boolean;
   status?: string;
@@ -103,8 +110,14 @@ register({
   singular: "напоминание",
   key: "7",
 });
+register({ id: "ideas", title: "Идеи", icon: Lightbulb, singular: "идею" });
+register({ id: "documents", title: "Документы", icon: Files });
+register({ id: "mail", title: "Почта", icon: Mail });
+register({ id: "repos", title: "Репозитории", icon: GitBranch });
 export const pages: Module[] = [
   ...modules,
+  { id: "assistant", title: "Ассистент", icon: Bot },
+  { id: "explorer", title: "Проводник объектов", icon: Compass },
   { id: "kit", title: "UI Kit", icon: Palette },
   { id: "settings", title: "Настройки", icon: Settings, key: "," },
   { id: "inbox", title: "Входящие", icon: Inbox },
