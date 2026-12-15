@@ -4,11 +4,12 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "npm run build && python3 -m unittest && node --test domain-test.mjs workbench-test.mjs feature-boundaries-test.mjs && node test.mjs && node integration.mjs && node flows.mjs && node calendar-test.mjs && node nodrix.mjs && node projects-test.mjs",
+    "test": "npm run build && python3 -m unittest && node --test domain-test.mjs workbench-test.mjs feature-boundaries-test.mjs architecture-test.mjs && node test.mjs && node integration.mjs && node flows.mjs && node calendar-test.mjs && node nodrix.mjs && node projects-test.mjs",
     "dev": "vite",
     "build": "tsc && vite build",
     "tauri": "tauri",
-    "visual": "node visual.mjs"
+    "visual": "node visual.mjs",
+    "test:architecture": "python3 -m unittest test_architecture && node --test architecture-test.mjs feature-boundaries-test.mjs"
   },
   "keywords": [],
   "author": "",

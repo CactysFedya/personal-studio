@@ -1,4 +1,4 @@
-import type { RecordItem } from "./model";
+import type { RecordItem } from "./contracts/workspace";
 
 export type WorkspaceChanges = {
   upserts: RecordItem[];
