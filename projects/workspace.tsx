@@ -164,12 +164,9 @@ export function ProjectWorkspace({ r }: { r: R }) {
           {repos.map((x) => (
             <p key={x.id}>
               {x.full_name} · {x.default_branch} · Коммит{" "}
-              {remote
-                .find((y) => y.repo === x.id && y.kind === "commits")
-                ?.sha?.slice(0, 8) || "—"}{" "}
+              {s.git.latest[x.id]?.sha?.slice(0, 8) || "—"}{" "}
               · CI{" "}
-              {remote.find((y) => y.repo === x.id && y.kind === "runs")
-                ?.conclusion || "—"}
+              {s.git.latest[x.id]?.conclusion || "—"}
             </p>
           ))}
           {file && (
@@ -271,7 +268,7 @@ export function ProjectWorkspace({ r }: { r: R }) {
                 : "Новая заметка"}
           </Button>
           <Rows rows={type === "people" ? people : rows(type)} />
-          {type === "people" && <Participants rows={remote} />}
+          {type === "people" && <Participants rows={s.git.participants.filter((x) => ids.includes(x.repo))} />}
           {type === "documents" && (
             <Rows
               rows={rows("repos").filter((x) =>

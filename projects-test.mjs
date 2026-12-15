@@ -12,7 +12,8 @@ const browser = await chromium.launch({
   executablePath: process.env.CHROME || "/usr/bin/chromium",
 });
 const p = await browser.newPage({ viewport: { width: 1440, height: 900 } });
-const cacheReads = [];
+const cacheReads = [], globalReads = [];
+p.on("request", (req) => { if (req.url().includes("/api/git/view")) globalReads.push(new URL(req.url())); });
 p.on("request", (req) => { if (req.url().includes("/api/git/rows?")) cacheReads.push(new URL(req.url())); });
 const url = "http://127.0.0.1:4386",
   errors = [];
@@ -109,6 +110,8 @@ try {
     .filter({ hasText: "Проверить сборку macOS" })
     .click();
   await ed.getByLabel("Личные заметки").fill("Сохранить при обновлении");
+  await p.waitForFunction(() => !document.body.innerText.includes("Чтение комментариев…"));
+  assert.ok(cacheReads.some((request) => request.searchParams.get("kind") === "comments" && request.searchParams.get("issue") === "7"));
   await press("Свойства");
   await p
     .locator(".right")
@@ -172,6 +175,9 @@ try {
     (await val()).find((x) => x.id === "github:issues:42:10").alarm,
     "2099-03-15T12:00",
   );
+  assert.ok(globalReads.length > 0);
+  assert.ok(globalReads.every((request) => request.searchParams.get("scope") === "workspace"));
+  assert.ok(globalReads.some((request) => request.searchParams.has("since")));
   assert.deepEqual(errors, []);
   console.log(
     "Projects · tree, links, GitHub mock, identity, local overrides, offline reload OK",

@@ -11,6 +11,7 @@ from .provider import GitHub, CATEGORIES, DEFAULT, ProviderError, slug
 from .scheduler import AutoSync
 from .jobs import JobQueue
 from .cache_read import read_page
+from .projection import revision as cache_revision, workspace_projection
 
 
 def now():
@@ -65,6 +66,7 @@ def sync(db, client, rid, args):
         db.execute(
             "UPDATE git_repos SET settings=? WHERE id=?", (json.dumps(settings), rid)
         )
+        event(db, rid, "Настройки сохранены")
         return SyncResult("Настройки сохранены")
     results = {}
     errors = []
@@ -178,14 +180,20 @@ def mount(app, connect):
         after: str | None = Query(default=None, max_length=2048),
         q: str = Query(default="", max_length=300),
         state: str = Query(default="", max_length=32),
+        uid: str | None = Query(default=None, max_length=2048),
+        issue: int | None = Query(default=None, ge=1),
     ):
         if kind not in (*CATEGORIES, "document", "detail"):
             raise HTTPException(422, "Unknown cache category")
+        if issue is not None and kind != "comments":
+            raise HTTPException(422, "Issue filter requires comments")
         with closing(connect()) as db:
-            return read_page(db, repo, kind, limit, after, q, state)
+            db.execute("BEGIN")
+            return read_page(db, repo, kind, limit, after, q, state, uid, issue)
 
     @app.get("/api/git/view")
-    def view():
+    def view(scope: str = Query(default="full", pattern="^(full|workspace)$"),
+             since: str | None = Query(default=None, max_length=64)):
         with closing(connect()) as db:
             db.execute("BEGIN")
             accounts = [
@@ -209,19 +217,25 @@ def mount(app, connect):
                     "SELECT id,payload,settings,updated,error FROM git_repos ORDER BY full_name"
                 )
             ]
-            rows = [
-                dict(json.loads(p), repo=r, kind=k, stale=bool(s))
-                for r, k, s, p in db.execute(
-                    "SELECT repo,kind,stale,payload FROM git_cache"
-                )
-            ]
             events = [
                 dict(repo=r, stamp=t, message=m)
                 for r, t, m in db.execute(
                     "SELECT repo,stamp,message FROM git_events ORDER BY seq DESC LIMIT 300"
                 )
             ]
-            return dict(accounts=accounts, repos=repos, rows=rows, events=events)
+            result = dict(accounts=accounts, repos=repos, events=events)
+            if scope == "workspace":
+                version = cache_revision(accounts, repos, events)
+                if since == version:
+                    return {"unchanged": True, "revision": version}
+                return dict(result, revision=version, **workspace_projection(db, repos))
+            rows = [
+                dict(json.loads(p), repo=r, kind=k, stale=bool(s))
+                for r, k, s, p in db.execute(
+                    "SELECT repo,kind,stale,payload FROM git_cache"
+                )
+            ]
+            return dict(result, rows=rows)
 
     @app.post("/api/git/{action}")
     def run(action: str, request: Request, args: dict):
@@ -321,6 +335,7 @@ def mount(app, connect):
                 if action == "register":
                     repo = client.repository(slug(args["url"]))
                     register(db, aid, repo)
+                    event(db, repo["id"], "Репозиторий добавлен")
                     return {"repo": repo, "message": repo["full_name"]}
                 if action == "sync":
                     try:

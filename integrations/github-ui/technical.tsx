@@ -78,11 +78,7 @@ function RowView({ x }: { x: Row }) {
       <small>
         {[
           x.author?.login || x.authorName,
-          x.kind === "branches" &&
-            s.git.rows.find(
-              (y) =>
-                y.repo === x.repo && y.kind === "commits" && y.sha === x.sha,
-            )?.authorName,
+          x.kind === "branches" && x.branchAuthor,
           x.assignees?.map((a) => "@" + a.login).join(" "),
           x.labels?.join(", "),
           x.milestone,
@@ -197,7 +193,7 @@ export function Technical({ repos, scope }: { repos: Repo[]; scope: string }) {
         .filter((r) => !filter || r.id === filter)
         .map((r) => kind && (
           <TechnicalSection
-            key={JSON.stringify([r.id, kind, q, state, s.git.events[0]?.stamp])}
+            key={JSON.stringify([r.id, kind, q, state, s.git.revision])}
             repo={r} kind={kind} q={q.slice(0, 300)} state={state}
             revision={s.git.events[0]?.stamp || ""}
           />

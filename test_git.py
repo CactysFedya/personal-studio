@@ -391,6 +391,51 @@ class Tests(unittest.TestCase):
             self.assertEqual(self.api.get(url, params=invalid).status_code, 422)
         self.assertEqual(self.api.get(url, params=dict(params, after="9999")).json(), {"rows": [], "next": None})
 
+
+    def test_workspace_projection_omits_technical_bodies_and_revalidates(self):
+        import json
+        self.login()
+        self.assertEqual(self.post(categories=list(CATEGORIES)).status_code, 200)
+        self.post(pull=8)
+        with backend.connect() as db:
+            user = dict(id="77", login="comment-only", avatar="")
+            db.executemany("INSERT INTO git_cache VALUES(?,?,?,?,?)", [
+                ("42", "comments", "001", json.dumps(dict(id="001", title="", body="private-comment-body",
+                    issue_url="https://api.github.com/repos/demo-lab/observatory/issues/7", author=user)), 0),
+                ("42", "comments", "002", json.dumps(dict(id="002", title="", body="unrelated-comment",
+                    issue_url="https://api.github.com/repos/demo-lab/observatory/issues/17")), 0),
+                ("42", "commits", "older", json.dumps(dict(id="older", sha="older", updated="2020-01-01",
+                    title="old commit", body="large technical body")), 0),
+            ])
+        url = "/api/git/view"
+        result = self.api.get(url, params={"scope":"workspace"}).json()
+        self.assertTrue(result["rows"])
+        self.assertEqual({x["kind"] for x in result["rows"]}, {"issues", "pulls", "readme"})
+        self.assertNotIn("private-comment-body", str(result))
+        self.assertNotIn("large technical body", str(result))
+        self.assertNotIn("checks", str(result["rows"]))
+        self.assertEqual(result["latest"]["42"]["sha"], "e428cab")
+        self.assertTrue(any(x["login"] == "comment-only" and "Автор" in x["roles"] for x in result["participants"]))
+        self.assertTrue(any(x["login"] == "demo-alex" for x in result["participants"]))
+        self.assertIn("private-comment-body", str(self.view()))
+        self.assertEqual(self.api.get(url, params={"scope":"workspace", "since":result["revision"]}).json(),
+                         {"unchanged":True, "revision":result["revision"]})
+        params = dict(repo="42", kind="comments", issue=7)
+        comments = self.api.get("/api/git/rows", params=params).json()["rows"]
+        self.assertEqual([x["id"] for x in comments], ["001"])
+        detail = self.api.get("/api/git/rows", params=dict(repo="42", kind="detail", uid="99")).json()
+        self.assertEqual(detail["rows"][0]["checks"][0]["status"], "success")
+        branches = self.api.get("/api/git/rows", params=dict(repo="42", kind="branches")).json()["rows"]
+        self.assertTrue(all(x["branchAuthor"] == "Alex" for x in branches))
+        self.mock.state = "closed"
+        self.post()
+        updated = self.api.get(url, params={"scope":"workspace","since":result["revision"]}).json()
+        self.assertNotEqual(updated["revision"], result["revision"])
+        self.assertEqual(next(x for x in updated["rows"] if x["kind"] == "issues")["state"], "closed")
+        self.assertEqual(self.post(saveOnly=True, minutes=10).status_code, 200)
+        saved = self.api.get(url, params={"scope":"workspace", "since":updated["revision"]}).json()
+        self.assertNotEqual(saved["revision"], updated["revision"])
+
     def test_migration(self):
         with sqlite3.connect(backend.database) as db:
             db.executescript(

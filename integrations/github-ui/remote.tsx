@@ -2,23 +2,25 @@ import { useStudio } from "../../workbench/controller";
 import type { RecordItem as R } from "../../contracts/workspace";
 import { Button } from "../../ui";
 import { MarkdownView } from "../../projects/markdown";
-import { rowId, repoId, kinds } from "../store";
+import { rowId, repoId, kinds, type Row } from "../store";
+import { useCachePage } from "../cache-page";
 import { External, stamp } from "./shared";
 import { Participants } from "./participants";
 
 export function Remote({ r }: { r: R }) {
   const s = useStudio(),
     x = s.git.rows.find((v) => rowId(v) === r.id);
-  if (!x) return null;
-  const detail = s.git.rows.find(
-    (d) => d.repo === x.repo && d.kind === "detail" && d.id === x.id,
-  );
-  const comments = s.git.rows.filter(
-    (c) =>
-      c.repo === x.repo &&
-      c.kind === "comments" &&
-      c.issue_url?.endsWith("/" + x.number),
-  );
+  return x ? <RemoteContent key={r.id} r={r} x={x} /> : null;
+}
+
+function RemoteContent({r, x}: {r: R; x: Row}) {
+  const s = useStudio();
+  const details = useCachePage(x.repo, "detail", "", "", s.git.revision,
+    {uid: x.id, enabled: x.kind === "pulls"});
+  const detail = details.page?.rows[0];
+  const thread = useCachePage(x.repo, "comments", "", "", s.git.revision,
+    {issue: x.number, enabled: !!x.number && ["issues", "pulls"].includes(x.kind)});
+  const comments = thread.page?.rows ?? [];
   return (
     <div className="gitPanel">
       <div className="bar">
@@ -47,6 +49,8 @@ export function Remote({ r }: { r: R }) {
           >
             Загрузить ревью, проверки и файлы
           </Button>
+          {details.loading && <small>Чтение ревью…</small>}
+          {details.error && <p className="error">{details.error}</p>}
           {detail && (
             <details open>
               <summary>
@@ -82,6 +86,8 @@ export function Remote({ r }: { r: R }) {
         </>
       )}
       <MarkdownView text={r.body} base={x.url} />
+      {thread.loading && !!x.number && <small>Чтение комментариев…</small>}
+      {thread.error && <p className="error">{thread.error}</p>}
       {comments.map((c) => (
         <div key={c.id}>
           <h3>
@@ -90,6 +96,13 @@ export function Remote({ r }: { r: R }) {
           <MarkdownView text={c.body || ""} />
         </div>
       ))}
+      {(thread.number > 1 || thread.page?.next != null) && (
+        <div className="bar">
+          <button disabled={thread.loading || thread.number === 1} onClick={thread.previous}>Назад</button>
+          <small>Комментарии · страница {thread.number}</small>
+          <button disabled={thread.loading || thread.page?.next == null} onClick={thread.next}>Далее</button>
+        </div>
+      )}
       <Participants rows={[x]} />
       <h3>Личные заметки</h3>
       <textarea

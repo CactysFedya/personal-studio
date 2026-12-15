@@ -106,6 +106,7 @@ export type Row = {
   draft?: boolean;
   protected?: boolean;
   authorName?: string;
+  branchAuthor?: string;
 };
 export const repoId = (id: string) => "github:repo:" + id;
 export const rowId = (x: Row) => ["github", x.kind, x.repo, x.id].join(":");
@@ -124,6 +125,9 @@ type View = {
   accounts: (User & { connected: boolean; refreshed: string })[];
   repos: Repo[];
   rows: Row[];
+  participants: Row[];
+  latest: Record<string, {sha?: string | null; conclusion?: string | null}>;
+  revision: string;
   events: { repo: string; stamp: string; message: string }[];
 };
 function project(local: R[], v: View) {
@@ -196,6 +200,9 @@ export function useGit(local: R[], notify: (m: string) => void) {
       accounts: [],
       repos: [],
       rows: [],
+      participants: [],
+      latest: {},
+      revision: "",
       events: [],
     }),
     [busy, B] = useState(0),
@@ -221,14 +228,23 @@ export function useGit(local: R[], notify: (m: string) => void) {
     }
   }
   const refreshVersion = useRef(0);
+  const cacheRevision = useRef("");
   async function refresh() {
     const version = ++refreshVersion.current;
     try {
-      const res = await requestAPI("/api/git/view", { cache: "no-store" });
+      const params = new URLSearchParams({scope: "workspace"});
+      if (cacheRevision.current) params.set("since", cacheRevision.current);
+      const res = await requestAPI("/api/git/view?" + params, { cache: "no-store" });
       if (!res.ok) throw Error();
       const v = await res.json();
-      if (!v.accounts) throw Error();
+      if (v.unchanged === true && v.revision === cacheRevision.current) {
+        if (version === refreshVersion.current) O(true);
+        return;
+      }
+      if (!Array.isArray(v.accounts) || !Array.isArray(v.rows) ||
+          !Array.isArray(v.participants) || !v.latest || typeof v.revision !== "string") throw Error();
       if (version === refreshVersion.current) {
+        cacheRevision.current = v.revision;
         set(v);
         O(true);
       }

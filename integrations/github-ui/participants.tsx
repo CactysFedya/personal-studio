@@ -12,11 +12,11 @@ export function Participants({ rows }: { rows: Row[] }) {
     users.get(u.id)!.roles.add(role);
   }
   for (const x of rows) {
-    if (x.login)
-      add(
-        { login: x.login, id: x.id, avatar: x.avatar || "" },
-        x.roles?.join(", ") || "Участник",
-      );
+    if (x.login) {
+      const user = { login: x.login, id: x.id, avatar: x.avatar || "" };
+      const roles = x.kind === "participant-summary" ? x.roles || [] : [x.roles?.join(", ") || "Участник"];
+      roles.forEach((role) => add(user, role));
+    }
     add(x.author, "Автор");
     x.assignees?.forEach((u) => add(u, "Исполнитель"));
     x.reviewers?.forEach((u) => add(u, "Ревью"));
