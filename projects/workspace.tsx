@@ -6,6 +6,7 @@ import { Tabs, Button } from "../ui";
 import { day, type RecordItem as R } from "../model";
 import { MarkdownEditor, MarkdownView } from "./markdown";
 import { linked, path } from "./links";
+import { isProject, projectOverview } from "../domain/records";
 import { Glyph } from "./tree";
 import { Planner } from "../modules/planner";
 import { Participants, Technical, Journal } from "../integrations/views";
@@ -59,25 +60,16 @@ export function ProjectWorkspace({ r }: { r: R }) {
     [tab, T] = saved("projectTab:" + r.id, "Обзор"),
     [description, D] = saved("description:" + r.id, "Локальное"),
     [readme, select] = useState("");
-  const items = s.data.filter((x) => linked(r, x)),
+  // The registry supplies generic records; narrow at the domain boundary.
+  const overview = isProject(r) ? projectOverview(r, s.data, day()) : null;
+  if (!overview) return null;
+  const { items, open, people, summary } = overview,
     rows = (type: string) => items.filter((x) => x.type === type);
   const repos = s.git.repos.filter((x) => r.links?.includes(repoId(x.id))),
     ids = repos.map((x) => x.id);
   const remote = s.git.rows.filter((x) => ids.includes(x.repo) && !x.stale),
     files = remote.filter((x) => x.kind === "readme"),
     file = files.find((x) => x.repo === readme) || files[0];
-  const tasks = rows("tasks"),
-    open = tasks.filter((x) => !x.done),
-    people = s.data.filter(
-      (p) =>
-        p.type === "people" &&
-        (linked(r, p) ||
-          tasks.some(
-            (t) =>
-              t.person === p.id ||
-              t.meta?.participants?.split(",").includes(p.id),
-          )),
-    );
   const type = (
     { Люди: "people", Документы: "documents", Заметки: "notes" } as Record<
       string,
@@ -143,10 +135,10 @@ export function ProjectWorkspace({ r }: { r: R }) {
         <>
           <div className="bar metrics">
             {Object.entries({
-              Открыто: open.length,
-              Выполнено: tasks.length - open.length,
-              Просрочено: open.filter((x) => x.date && x.date < day()).length,
-              Участники: people.length,
+              Открыто: summary.open,
+              Выполнено: summary.completed,
+              Просрочено: summary.overdue,
+              Участники: summary.people,
               "Открытые PR":
                 repos.length &&
                 repos.every(

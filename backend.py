@@ -7,93 +7,24 @@ from workspace_store import migrate_workspace, payloads, save_snapshot
 import sqlite3
 from contextlib import closing
 from pathlib import Path
-from typing import Annotated
 
 from fastapi import FastAPI, HTTPException
 from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
-from pydantic import BaseModel, Field, TypeAdapter, ConfigDict
+from workspace_contracts import Entry, Bundle, WorkspaceChanges, codec
+from workspace_rules import WorkspaceValidationError, validate_workspace
 
 app = FastAPI(docs_url=None, redoc_url=None)
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1"])
 database = Path("studio.sqlite3")
 
 
-class Entry(BaseModel):
-    model_config = ConfigDict(strict=True, extra="forbid")
-    id: str = Field(min_length=1)
-    type: str
-    title: str
-    date: str
-    time: str
-    project: str
-    body: str
-    done: bool
-    color: str
-    star: bool
-    priority: str
-    folder: str | None = None
-    links: list[str] | None = None
-    identities: list[str] | None = None
-    meta: dict[str, str] | None = None
-    files: list[dict[str,str]] | None = None
-    demo: bool | None = None
-    status: str | None = None
-    person: str | None = None
-    parent: str | None = None
-    tags: str | None = None
-    checklist: str | None = None
-    comments: str | None = None
-    history: list[str] | None = None
-    depends: str | None = None
-    repeat: str | None = None
-    alarm: str | None = None
-    fired: str | None = None
-    calendar: str | None = None
-    details: str | None = None
-    place: str | None = None
-    endDay: str | None = None
-    allDay: bool | None = None
-    link: str | None = None
-    milestone: str | None = None
-
-
-Snapshot = Annotated[list[Entry], Field(max_length=50000)]
-class Bundle(BaseModel):
-    demo: bool
-    items: Snapshot
-
-
-class WorkspaceChanges(BaseModel):
-    model_config = ConfigDict(strict=True, extra="forbid")
-    upserts: Snapshot = Field(default_factory=list)
-    deletes: list[str] = Field(default_factory=list, max_length=50000)
-    order: list[str] | None = Field(default=None, max_length=50000)
-    demo: bool
-
-
-codec = TypeAdapter(Bundle)
-
-
 def validate(items: list[Entry]):
-    if len(set(i.id for i in items)) != len(items):
-        raise HTTPException(422, "Duplicate IDs")
-    folders = {r.id: r.folder for r in items if r.type == "folders"}
-    identities = set()
-    checked = set()
-    for r in items:
-        for uid in r.identities or []:
-            if uid in identities:
-                raise HTTPException(422, "Duplicate external identity")
-            identities.add(uid)
-        path = set()
-        parent = r.folder
-        while parent and parent not in checked:
-            if parent not in folders or parent in path:
-                raise HTTPException(422, "Invalid project folder")
-            path.add(parent)
-            parent = folders[parent]
-        checked.update(path)
+    """Translate domain invariant errors at the HTTP boundary."""
+    try:
+        validate_workspace(items)
+    except WorkspaceValidationError as exc:
+        raise HTTPException(422, str(exc)) from exc
 
 
 def connect():

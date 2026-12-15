@@ -1,22 +1,8 @@
-import type { RecordItem as R } from "../model";
-export const linked = (p: R, r: R) =>
-  p.id !== r.id &&
-  (r.project === p.id ||
-    p.person === r.id ||
-    p.links?.includes(r.id) ||
-    r.link === p.id ||
-    p.link === r.id ||
-    !!(r.meta?.repository && p.links?.includes(r.meta.repository)));
+import type { RecordItem as R } from "../contracts/workspace";
+import { canMoveToFolder } from "../domain/records";
+export { linked } from "../domain/records";
 export function moveAllowed(items: R[], r: R, folder: string) {
-  const visited = new Set([r.id]);
-  while (folder) {
-    if (visited.has(folder)) return false;
-    const f = items.find((x) => x.id === folder && x.type === "folders");
-    if (!f) return false;
-    visited.add(folder);
-    folder = f.folder || "";
-  }
-  return true;
+  return canMoveToFolder(items, r.id, folder);
 }
 export function path(items: R[], r: R) {
   let current = r;
