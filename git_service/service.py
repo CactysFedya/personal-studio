@@ -63,7 +63,11 @@ def sync(db, client, rid, args):
         if repo["id"] != rid:
             raise ProviderError("Изменился идентификатор")
         branch = settings["branch"] or repo["default_branch"]
-        if args.get("path"):
+        if args.get("pull"):
+            results["detail"] = [
+                client.pull_details(repo, args["pull"], int(settings["pages"]))
+            ]
+        elif args.get("path"):
             results["document"] = [client.document(repo, args["path"], branch)]
         else:
             for k in dict.fromkeys(kinds):
@@ -99,7 +103,7 @@ def sync(db, client, rid, args):
                 (rid, k, uid, payload),
             )
             changed += 1
-        if k != "document":
+        if k not in ("document", "detail"):
             for uid, (_, stale) in old.items():
                 if not stale:
                     db.execute(
@@ -108,11 +112,18 @@ def sync(db, client, rid, args):
                     )
                     changed += 1
     error = " · ".join(errors)
+    if args.get("pull") or args.get("path"):
+        previous = db.execute(
+            "SELECT error FROM git_repos WHERE id=?", (rid,)
+        ).fetchone()[0]
+        if previous and not error:
+            event(db, rid, f"Изменений · {changed}")
+            return f"Изменений · {changed}"
     db.execute(
         "UPDATE git_repos SET settings=?,updated=coalesce(?,updated),error=? WHERE id=?",
         (
             json.dumps(settings),
-            None if errors or args.get("path") else now(),
+            None if errors or args.get("path") or args.get("pull") else now(),
             error,
             rid,
         ),
@@ -183,6 +194,24 @@ def mount(app, connect):
             rid = args.get("repo", "")
             client = None
             try:
+                if action in ("pause", "clear"):
+                    db.execute(
+                        "UPDATE git_repos SET settings=json_set(settings,'$.auto',json('false')) WHERE id=?",
+                        (rid,),
+                    )
+                    if action == "clear":
+                        db.execute("DELETE FROM git_cache WHERE repo=?", (rid,))
+                        db.execute(
+                            "UPDATE git_repos SET updated=NULL,error=NULL WHERE id=?",
+                            (rid,),
+                        )
+                        for provider in providers.values():
+                            provider.cache.clear()
+                    msg = "Автообновление остановлено" + (
+                        " · кеш очищен" if action == "clear" else ""
+                    )
+                    event(db, rid, msg)
+                    return {"message": msg}
                 if action == "connect":
                     token = args.pop("token", "")
                     if (

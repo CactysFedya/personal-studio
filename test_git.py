@@ -86,6 +86,10 @@ class Fixture:
                     dict(id=99, pull_request={}),
                 ]
             )
+        if path.endswith("/pulls/8"):
+            return reply(dict(id=99, head={"sha": "bcad331"}, mergeable=True))
+        if path.endswith("/check-runs"):
+            return reply({"check_runs": [dict(name="build", conclusion="success")]})
         if path.endswith("/pulls"):
             return reply(
                 [
@@ -224,6 +228,21 @@ class Tests(unittest.TestCase):
         self.post("disconnect", account="11")
         self.assertEqual(self.post().status_code, 403)
         self.assertTrue(self.view()["rows"])
+
+    def test_details_and_clear(self):
+        self.login()
+        self.post(auto=True)
+        self.post(pull=8)
+        self.assertEqual(
+            next(x for x in self.view()["rows"] if x["kind"] == "detail")["checks"][0][
+                "status"
+            ],
+            "success",
+        )
+        self.post("pause")
+        self.assertFalse(any(x["settings"].get("auto") for x in self.view()["repos"]))
+        self.post("clear")
+        self.assertFalse(self.view()["rows"])
 
     def test_partial(self):
         self.login()

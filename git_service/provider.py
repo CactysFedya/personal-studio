@@ -296,6 +296,41 @@ class GitHub:
             url=data["html_url"],
         )
 
+    def pull_details(self, repo, number, pages):
+        root = "/repos/" + slug(repo["full_name"]) + "/"
+        path = root + "pulls/" + str(int(number))
+        data = self.request(path)[0]
+        files = [
+            dict(name=f["filename"], added=f["additions"], removed=f["deletions"])
+            for f in self.pages(path + "/files", limit=pages)
+        ]
+        reviews = [
+            dict(author=user(r.get("user")), state=r["state"], body=r.get("body") or "")
+            for r in self.pages(path + "/reviews", limit=pages)
+        ]
+        sha = data["head"]["sha"]
+        try:
+            checks = [
+                dict(name=c["name"], status=c["conclusion"] or c["status"])
+                for c in self.pages(
+                    root + "commits/" + quote(sha, safe="") + "/check-runs",
+                    limit=pages,
+                    field="check_runs",
+                )
+            ]
+        except ProviderError as exc:
+            if exc.status not in (403, 404):
+                raise
+            checks = None
+        return dict(
+            id=str(data["id"]),
+            files=files,
+            reviews=reviews,
+            checks=checks,
+            mergeable=data.get("mergeable"),
+            sha=sha,
+        )
+
     def fetch(self, repo, category, pages, branch):
         root = "/repos/" + slug(repo["full_name"]) + "/"
         if category == "readme":
@@ -320,9 +355,9 @@ class GitHub:
         if category == "projects":
             owner, name = repo["full_name"].split("/")
             query = """query($owner:String!,$name:String!){repository(owner:$owner,name:$name){
-              projectsV2(first:10){nodes{id title url items(first:50){nodes{id content{... on Issue{number title url}}
+              projectsV2(first:10){nodes{id title url items(first:50){nodes{id content{... on Issue{number title url} ... on PullRequest{number title url}}
               fieldValues(first:15){nodes{... on ProjectV2ItemFieldSingleSelectValue{name field{... on ProjectV2SingleSelectField{name}}}
-              ... on ProjectV2ItemFieldDateValue{date} ... on ProjectV2ItemFieldIterationValue{title startDate}}}}}}}}}"""
+              ... on ProjectV2ItemFieldTextValue{text} ... on ProjectV2ItemFieldNumberValue{number} ... on ProjectV2ItemFieldDateValue{date} ... on ProjectV2ItemFieldIterationValue{title startDate}}}}}}}}}"""
             result = self.request(
                 "/graphql",
                 query={"query": query, "variables": {"owner": owner, "name": name}},
