@@ -31,6 +31,7 @@ export type RecordItem = {
   color: string;
   star: boolean;
   priority: string;
+  folder?:string; links?:string[];identities?:string[];
   meta?: Record<string, string>;
   files?: { name: string; data: string }[];
   demo?: boolean;
@@ -130,6 +131,7 @@ const defaultOrder = [
 modules.sort((a, b) => defaultOrder.indexOf(a.id) - defaultOrder.indexOf(b.id));
 export const pages: Module[] = [
   ...modules,
+  {id:"folders",title:"Папки проектов",icon:Files},
   { id: "assistant", title: "Ассистент", icon: Bot },
   { id: "explorer", title: "Проводник объектов", icon: Compass },
   { id: "kit", title: "UI Kit", icon: Palette },
