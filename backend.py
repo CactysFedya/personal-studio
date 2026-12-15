@@ -3,6 +3,7 @@ import logging
 from git_service.schema import migrate
 from git_service.service import mount
 from local_mail import router as mail_router
+from workspace_store import migrate_workspace, payloads, save_snapshot
 import sqlite3
 from contextlib import closing
 from pathlib import Path
@@ -99,6 +100,7 @@ def connect():
             db.execute("PRAGMA user_version=2")
     db.execute("PRAGMA foreign_keys=ON")
     migrate(db)
+    migrate_workspace(db)
     return db
 
 
@@ -111,7 +113,7 @@ def load():
             return {"revision": 0}
         return dict(revision=state[0], demo=bool(state[1]), items=[
             Entry.model_validate_json(payload).model_dump(exclude_none=True)
-            for payload, in db.execute("SELECT payload FROM records ORDER BY rowid")])
+            for payload in payloads(db)])
 
 
 @app.put("/api/workspace")
@@ -122,9 +124,8 @@ def write(items: Bundle, revision: int):
         row = db.execute("SELECT revision FROM state").fetchone()
         if revision != (row[0] if row else 0):
             raise HTTPException(409, "Revision conflict")
-        db.execute("DELETE FROM records")
-        db.executemany("INSERT INTO records VALUES (?,?,?,?)", [
-            (r.id, r.type, r.date, r.model_dump_json(exclude_none=True)) for r in items.items])
+        save_snapshot(db, ((r.id, r.type, r.date, r.model_dump_json(exclude_none=True))
+                           for r in items.items))
         db.execute("INSERT OR REPLACE INTO state VALUES(1,?,?)", (revision+1,items.demo))
         return {"revision": revision+1}
 

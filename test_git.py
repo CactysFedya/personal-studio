@@ -266,10 +266,10 @@ class Tests(unittest.TestCase):
     def test_migration(self):
         with sqlite3.connect(backend.database) as db:
             db.executescript(
-                "PRAGMA user_version=2; CREATE TABLE records(id TEXT,kind TEXT,payload TEXT); INSERT INTO records VALUES('a','tasks','{}');"
+                "PRAGMA user_version=2; CREATE TABLE records(id TEXT PRIMARY KEY,kind TEXT,due TEXT,payload TEXT NOT NULL); INSERT INTO records VALUES('a','tasks','','{}');"
             )
         db = backend.connect()
-        self.assertEqual(db.execute("PRAGMA user_version").fetchone()[0], 3)
+        self.assertEqual(db.execute("PRAGMA user_version").fetchone()[0], 4)
         self.assertEqual(db.execute("select id from records").fetchone()[0], "a")
         db.close()
         with self.assertRaises(HTTPException):
