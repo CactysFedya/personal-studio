@@ -35,3 +35,34 @@ jobs:
           name: studio-visual
           path: screens/*.png
           retention-days: 7
+
+  benchmark:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 1d25fdaeb09b027cdfb6b9706d5c65fee60f9568
+          path: .benchmark-baseline
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - run: python3 -m pip install -r requirements.txt
+      - name: Compare actual v0.5 and current APIs
+        run: |
+          python3 tools/benchmark.py --source .benchmark-baseline --mode baseline --output benchmark-results/baseline.json
+          python3 tools/benchmark.py --source . --mode current --output benchmark-results/current.json
+          python3 tools/compare_benchmark.py benchmark-results/baseline.json benchmark-results/current.json benchmark-results/report.md
+          cat benchmark-results/report.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: studio-benchmark
+          path: benchmark-results/
+          retention-days: 30
