@@ -9,7 +9,9 @@ import { linked, path } from "./links";
 import { isProject, projectOverview } from "../domain/records";
 import { Glyph } from "./tree";
 import { Planner } from "../modules/planner";
-import { Participants, Technical, Journal } from "../integrations/views";
+import { Participants } from "../integrations/github-ui/participants";
+import { Technical } from "../integrations/github-ui/technical";
+import { Journal } from "../integrations/github-ui/journal";
 import { repoId } from "../integrations/store";
 function Attach({ r, type }: { r: R; type: string }) {
   const s = useStudio(),

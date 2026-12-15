@@ -1,4 +1,5 @@
-import { GitSettings, Journal } from "../integrations/views";
+import { GitSettings } from "../integrations/github-ui/settings";
+import { Journal } from "../integrations/github-ui/journal";
 import { sections as blocks } from "./dashboard";
 import { useEffect, useState } from "react";
 import { useStudio } from "../workbench/controller";

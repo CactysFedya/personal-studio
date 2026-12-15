@@ -13,7 +13,7 @@ import {
 } from "../ui";
 import { Plus } from "lucide-react";
 import { states } from "./dates";
-import { ProjectList } from "./cards";
+import { ProjectList } from "./projects/list";
 export function Planner({ type, scope }: { type: string; scope?: R }) {
   const key = scope?.id || type,
     [origin, O] = useState("Все"),

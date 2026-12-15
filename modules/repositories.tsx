@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useStudio } from "../workbench/controller";
 import { Rows } from "../workbench/rows";
-import { type Props } from "./cards";
+import { type Props } from "./shared/record-fields";
 import { item, type RecordItem } from "../model";
 import { Button } from "../ui";
 

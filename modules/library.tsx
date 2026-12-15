@@ -8,7 +8,7 @@ import { useEditor, EditorContent } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { Markdown } from "@tiptap/markdown";
 import { TableKit } from "@tiptap/extension-table";
-import { Title, type Props } from "./cards";
+import { Title, type Props } from "./shared/record-fields";
 import { Attachments } from "./properties";
 import { Bold, Italic, Heading2, Table, Code, Link, List } from "lucide-react";
 function Rich({ r }: Props) {

@@ -1,5 +1,5 @@
 import { ProjectProperties } from "../projects/tree";
-import { Meta } from "./cards";
+import { Meta } from "./shared/record-fields";
 import { useStudio } from "../workbench/controller";
 import { Rows } from "../workbench/rows";
 import { colors, type RecordItem as R } from "../model";

@@ -5,7 +5,8 @@ import {
   ProjectProperties,
   treeMenu,
 } from "../projects/tree";
-import { RepoList, RepoCard, RepoSide } from "../integrations/views";
+import { RepoList, RepoSide } from "../integrations/github-ui/catalog";
+import { RepoCard } from "../integrations/github-ui/repository";
 import { Message, Inbox } from "../modules/inbox";
 import { Repositories, RepositoryItem } from "../modules/repositories";
 import type { ComponentType } from "react";
@@ -17,17 +18,11 @@ import { Preferences } from "../modules/settings";
 import { Fields } from "../modules/properties";
 import { Dashboard } from "../modules/dashboard";
 import { Kit } from "../ui";
-import {
-  TaskCard,
-  EventCard,
-  ProjectCard,
-  PersonCard,
-  People,
-  ReminderCard,
-  Timeline,
-  IdeaCard,
-  Ideas,
-} from "../modules/cards";
+import { TaskCard } from "../modules/tasks/card";
+import { EventCard } from "../modules/calendar/card";
+import { PersonCard, People } from "../modules/people/cards";
+import { ReminderCard, Timeline } from "../modules/reminders/cards";
+import { IdeaCard, Ideas } from "../modules/ideas/cards";
 import { NoteCard, Notes, DocumentCard, Documents } from "../modules/library";
 import { Navigation, Assistant, Explorer } from "./panels";
 type Studio = ReturnType<typeof useStudio>;

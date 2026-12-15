@@ -26,7 +26,7 @@ import {
 import { moveAllowed, path, linked } from "./links";
 import { popup } from "../workbench/rows";
 import { MarkdownEditor } from "./markdown";
-import { ProjectList } from "../modules/cards";
+import { ProjectList } from "../modules/projects/list";
 import { RepoPicker } from "../integrations/picker";
 const icons = {
   Папка: Folder,

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useStudio } from "../workbench/controller";
 import { requestAPI } from "../storage";
 import { Button, SearchInput } from "../ui";
-import { type Props, Title, Description, Meta } from "./cards";
+import { type Props, Title, Description, Meta } from "./shared/record-fields";
 import { ArrowUpRight, Star } from "lucide-react";
 import { item, type RecordItem as R } from "../model";
 
