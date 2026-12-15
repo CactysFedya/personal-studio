@@ -63,7 +63,8 @@ try {
   await p.keyboard.press("Control+Shift+t");
   await tab.waitFor();
   await p.keyboard.press("Control+Enter");
-  await name("Проверить главу");
+  await p.locator("dialog input").first().fill("Проверить главу");
+  await p.keyboard.press("Enter");
   await nav("Задачи");
   let count = await tabCount();
   await side("Входящие");
@@ -113,7 +114,8 @@ try {
   await p.getByLabel("Группа или организация").fill("Демо");
   await snap("student-card");
   await press("Создать задачу");
-  await name("Проверить отчёт");
+  await p.locator("dialog input").first().fill("Проверить отчёт");
+  await p.keyboard.press("Enter");
   assert.equal(
     (await val()).find((x) => x.title === "Проверить отчёт").person,
     (await val()).find((x) => x.title === "Тестовый студент").id,
@@ -156,6 +158,10 @@ try {
   await name("Замысел");
   await snap("idea-card");
   await press("Создать задачу");
+  await p
+    .getByRole("dialog")
+    .getByText("Создать задачу", { exact: true })
+    .click();
   await p.waitForTimeout(120);
   const data = await val(),
     idea = data.find((x) => x.type === "ideas" && x.title === "Замысел");

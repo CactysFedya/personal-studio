@@ -46,6 +46,7 @@ try {
   await p.getByText("Новая задача").click();
   await p.getByPlaceholder("Название").fill("Личная запись");
   await p.getByLabel("Напомнить", { exact: true }).fill("2020-01-01T10:00");
+  await p.getByText("Создать задачу", { exact: true }).click();
   assert.equal(await p.locator(".bottom").count(), 0);
   await p.keyboard.press("Control+j");
   await p.locator(".bottom").waitFor();

@@ -43,7 +43,14 @@ try {
     [2560, 1440],
   ]) {
     await p.setViewportSize({ width, height });
-    for (const theme of ["light", "dark"]) {
+    for (const theme of ["light", "dark", "graphite"]) {
+      await p.locator("nav").getByTitle("Настройки").click();
+      await p
+        .locator("aside")
+        .getByText("Цветовые темы", { exact: true })
+        .click();
+      await p.locator(".editor select").first().selectOption(theme);
+      await p.locator(".shell[data-theme=" + theme + "]").waitFor();
       for (const [i, name] of [
         "home",
         "tasks",
@@ -57,7 +64,25 @@ try {
         "mail",
         "repos",
       ].entries()) {
-        await p.locator("nav button").nth(i).click();
+        await p
+          .locator("nav")
+          .getByTitle(
+            [
+              "Мой день",
+              "Задачи",
+              "Календарь",
+              "Проекты",
+              "Заметки",
+              "Люди",
+              "Напоминания",
+              "Идеи",
+              "Документы",
+              "Почта",
+              "Репозитории",
+            ][i],
+            { exact: true },
+          )
+          .click();
         await shot(theme + "-" + width + "-" + name);
         if (width === 1440 && i === 1) {
           for (const x of ["Таблица", "Kanban", "Список"]) {
@@ -74,10 +99,10 @@ try {
       }
       await p.locator("nav").getByTitle("Настройки").click();
       await shot(theme + "-" + width + "-settings");
-      await p.getByTitle("Сменить тему").click();
     }
   }
   await p.setViewportSize({ width: 1440, height: 900 });
+  await p.locator(".editor select").first().selectOption("light");
   await p.getByText("UI Kit", { exact: true }).first().click();
   await shot("kit");
   await p.getByTitle("Помощник · без модели").click();
@@ -86,6 +111,8 @@ try {
   await p.getByTitle("Мой день").first().click();
   await p.locator(".day").getByText("Новая задача").click();
   await p.getByPlaceholder("Название").fill("Пример разделения редактора");
+  await shot("compact-task");
+  await p.getByText("Создать и открыть").click();
   await shot("inspector");
   await p.locator("header [title=Свойства]").click();
   await shot("without-inspector");
