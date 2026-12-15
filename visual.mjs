@@ -25,6 +25,12 @@ const shot = async (n) => {
       .filter((x) => x.scrollWidth > x.clientWidth + 1)
       .map((x) => x.className),
   );
+  if (n.endsWith("-home"))
+    assert.ok(
+      await p
+        .locator(".editor[data-view=home]")
+        .evaluate((el) => el.scrollHeight <= el.clientHeight + 1),
+    );
   if (overflow.length) errors.push(n + overflow.join(","));
 };
 try {
@@ -37,7 +43,14 @@ try {
     [2560, 1440],
   ]) {
     await p.setViewportSize({ width, height });
-    for (const theme of ["light", "dark"]) {
+    for (const theme of ["light", "dark", "graphite"]) {
+      await p.locator("nav").getByTitle("Настройки").click();
+      await p
+        .locator("aside")
+        .getByText("Цветовые темы", { exact: true })
+        .click();
+      await p.locator(".editor select").first().selectOption(theme);
+      await p.locator(".shell[data-theme=" + theme + "]").waitFor();
       for (const [i, name] of [
         "home",
         "tasks",
@@ -46,33 +59,63 @@ try {
         "notes",
         "contacts",
         "reminders",
+        "ideas",
+        "documents",
+        "mail",
+        "repos",
       ].entries()) {
-        await p.locator("nav button").nth(i).click();
+        await p
+          .locator("nav")
+          .getByTitle(
+            [
+              "Мой день",
+              "Задачи",
+              "Календарь",
+              "Проекты",
+              "Заметки",
+              "Люди",
+              "Напоминания",
+              "Идеи",
+              "Документы",
+              "Почта",
+              "Репозитории",
+            ][i],
+            { exact: true },
+          )
+          .click();
         await shot(theme + "-" + width + "-" + name);
         if (width === 1440 && i === 1) {
           for (const x of ["Таблица", "Kanban", "Список"]) {
             await p.getByText(x, { exact: true }).first().click();
-            await shot(theme + "-" + x);
+            await shot(theme + "-tasks-" + x);
           }
         }
         if (width === 1440 && i === 2) {
           for (const x of ["Неделя", "День", "Год", "Список", "Месяц"]) {
             await p.getByText(x, { exact: true }).first().click();
-            await shot(theme + "-" + x);
+            await shot(theme + "-calendar-" + x);
           }
         }
       }
-      await p.getByTitle("Настройки").click();
+      await p.locator("nav").getByTitle("Настройки").click();
       await shot(theme + "-" + width + "-settings");
-      await p.getByTitle("Сменить тему").click();
     }
   }
   await p.setViewportSize({ width: 1440, height: 900 });
+  await p.locator(".editor select").first().selectOption("light");
   await p.getByText("UI Kit", { exact: true }).first().click();
   await shot("kit");
+  await p.getByTitle("Помощник · без модели").click();
+  await shot("assistant");
+  await p.getByTitle("Помощник · без модели").click();
   await p.getByTitle("Мой день").first().click();
-  await p.getByText("Новая задача").click();
+  await p.locator(".day").getByText("Новая задача").click();
   await p.getByPlaceholder("Название").fill("Пример разделения редактора");
+  await shot("compact-task");
+  await p.getByText("Создать и открыть").click();
+  await shot("inspector");
+  await p.locator("header [title=Свойства]").click();
+  await shot("without-inspector");
   await p.getByTitle("Разделить редактор").first().click();
   await shot("split");
   await p.keyboard.press("Control+j");

@@ -1,5 +1,8 @@
 """Single-owner snapshot API. Serve only on loopback."""
 import logging
+from git_service.schema import migrate
+from git_service.service import mount
+from local_mail import router as mail_router
 import sqlite3
 from contextlib import closing
 from pathlib import Path
@@ -28,6 +31,10 @@ class Entry(BaseModel):
     color: str
     star: bool
     priority: str
+    folder: str | None = None
+    links: list[str] | None = None
+    identities: list[str] | None = None
+    meta: dict[str, str] | None = None
     files: list[dict[str,str]] | None = None
     demo: bool | None = None
     status: str | None = None
@@ -62,6 +69,22 @@ codec = TypeAdapter(Bundle)
 def validate(items: list[Entry]):
     if len(set(i.id for i in items)) != len(items):
         raise HTTPException(422, "Duplicate IDs")
+    folders = {r.id: r.folder for r in items if r.type == "folders"}
+    identities = set()
+    checked = set()
+    for r in items:
+        for uid in r.identities or []:
+            if uid in identities:
+                raise HTTPException(422, "Duplicate external identity")
+            identities.add(uid)
+        path = set()
+        parent = r.folder
+        while parent and parent not in checked:
+            if parent not in folders or parent in path:
+                raise HTTPException(422, "Invalid project folder")
+            path.add(parent)
+            parent = folders[parent]
+        checked.update(path)
 
 
 def connect():
@@ -74,6 +97,8 @@ def connect():
             db.execute("CREATE TABLE IF NOT EXISTS records (id TEXT PRIMARY KEY, kind TEXT, due TEXT, payload TEXT NOT NULL)")
             db.execute("CREATE INDEX IF NOT EXISTS by_due ON records(kind, due)")
             db.execute("PRAGMA user_version=2")
+    db.execute("PRAGMA foreign_keys=ON")
+    migrate(db)
     return db
 
 
@@ -123,4 +148,6 @@ def latest() -> Bundle:
         return codec.validate_json(row[0])
 
 
+app.include_router(mail_router)
+mount(app, connect)
 app.mount("/", StaticFiles(directory=Path(__file__).parent / "dist", html=True))

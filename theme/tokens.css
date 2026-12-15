@@ -1,0 +1,81 @@
+.shell[data-theme="light"] {
+  color-scheme: light;
+  --bg-app: #f3f6fa;
+  --bg-panel: #f8fafc;
+  --bg-surface: #ffffff;
+  --bg-hover: #eaf0f6;
+  --bg-selected: #dce8f6;
+  --border: #d2dce7;
+  --text: #25364a;
+  --text-secondary: #53677f;
+  --accent: #416aa8;
+  --success: #21704b;
+  --warning: #a3480b;
+  --danger: #b42935;
+  --accent-hover: #345888;
+  --accent-foreground: #ffffff;
+}
+.shell[data-theme="dark"] {
+  color-scheme: dark;
+  --bg-app: #171e28;
+  --bg-panel: #202a36;
+  --bg-surface: #25313e;
+  --bg-hover: #303e4e;
+  --bg-selected: #344b68;
+  --border: #3b4b5c;
+  --text: #e1eaf5;
+  --text-secondary: #acbdcf;
+  --accent: #84addf;
+  --success: #84d6a5;
+  --warning: #ffb774;
+  --danger: #ff9292;
+  --accent-hover: #a6cef4;
+  --accent-foreground: #122030;
+}
+.shell[data-theme="graphite"] {
+  color-scheme: dark;
+  --bg-app: #181818;
+  --bg-panel: #1e1e1e;
+  --bg-surface: #141414;
+  --bg-hover: #2a2a2a;
+  --bg-selected: #263b50;
+  --border: #353535;
+  --text: #dddddd;
+  --text-secondary: #b8b8b8;
+  --accent: #75b6ed;
+  --success: #84d6a5;
+  --warning: #ffb774;
+  --danger: #ff9292;
+  --accent-hover: #a6cef4;
+  --accent-foreground: #122030;
+}
+.shell {
+  --bg: var(--bg-app);
+  --panel: var(--bg-panel);
+  --rail: var(--bg-panel);
+  --card: var(--bg-surface);
+  --hover: var(--bg-hover);
+  --active: var(--bg-selected);
+  --line: var(--border);
+  --fg: var(--text);
+  --muted: var(--text-secondary);
+  --focus: var(--accent);
+  --disabled: var(--text-secondary);
+  --action: var(--accent);
+  --paper: var(--accent-foreground);
+  --strong: var(--accent-hover);
+  --ok: var(--success);
+  --bad: var(--danger);
+  --warn: var(--warning);
+  --inactive: var(--bg-app);
+  --faint: var(--text-secondary);
+  --orange: #ea8a39;
+  --warm: color-mix(in srgb, var(--warning) 10%, var(--card));
+  --soft: color-mix(in srgb, var(--line) 63%, var(--card));
+  --shadow: 0 3px 12px #0002;
+  --radius: 4px;
+  font:
+    var(--size, 13px)/1.4 "Roboto Variable",
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+}

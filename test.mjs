@@ -18,6 +18,8 @@ try {
   await p.screenshot({ path: "preview.png" });
   await p.getByText("Новая задача").click();
   await p.getByPlaceholder("Название").fill("Контрольная задача");
+  await p.getByText("Создать и открыть").click();
+  await p.waitForTimeout(300);
   await p.reload();
 
   assert.equal(

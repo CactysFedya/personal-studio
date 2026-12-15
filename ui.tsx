@@ -101,7 +101,7 @@ export function Kit() {
     close = () => show("");
   return (
     <>
-      <h1>Arctic · UI Kit</h1>
+      <h1>Nodrix · UI Kit</h1>
       <div className="bar">
         <Button className="primary" onClick={() => show("dialog")}>
           Диалог
@@ -367,5 +367,19 @@ export function TreeView<T extends { id: string; parent?: string }>({
         .map((x) => walk(x, 0))}
       {items.map((x) => walk(x, 0))}
     </>
+  );
+}
+export function InspectorSection({
+  title,
+  children,
+}: {
+  title: string;
+  children: ReactNode;
+}) {
+  return (
+    <details open className="properties">
+      <summary>{title}</summary>
+      <PropertyGrid>{children}</PropertyGrid>
+    </details>
   );
 }
