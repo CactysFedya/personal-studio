@@ -1,0 +1,180 @@
+import type { ComponentType } from "react";
+import { pages, type RecordItem as R } from "../model";
+import type { useStudio } from "./controller";
+import { Agenda, CalendarSide } from "../modules/calendar";
+import { Planner } from "../modules/planner";
+import { Preferences } from "../modules/settings";
+import { Fields } from "../modules/properties";
+import { Dashboard } from "../modules/dashboard";
+import { Kit } from "../ui";
+import {
+  TaskCard,
+  EventCard,
+  ProjectCard,
+  PersonCard,
+  People,
+  ReminderCard,
+  Timeline,
+  IdeaCard,
+  Ideas,
+} from "../modules/cards";
+import { NoteCard, Notes, DocumentCard, Documents } from "../modules/library";
+import { Navigation, Assistant, Explorer, Offline } from "./panels";
+type Studio = ReturnType<typeof useStudio>;
+type Definition = {
+  view: ComponentType;
+  side?: ComponentType;
+  card?: ComponentType<{ r: R }>;
+  inspector?: ComponentType<{ r: R }>;
+  ready?: boolean;
+  filters?: string[];
+  menu?: (s: Studio, r: R) => Record<string, () => void>;
+  settings?: string;
+  opening?: "preview" | "select" | "open";
+  local?: Record<string, (s: Studio) => void>;
+};
+const registry = new Map<string, Definition>();
+export function registerWorkspace(id: string, d: Definition) {
+  if (registry.has(id) || !pages.some((p) => p.id === id)) throw Error(id);
+  registry.set(id, {
+    side: Navigation,
+    ready: true,
+    opening: "open",
+    settings: "Модули",
+    ...d,
+  });
+}
+export const moduleFor = (id: string) => registry.get(id);
+const remind = (s: Studio, r: R) => ({
+  Напомнить: () =>
+    s.add("reminders", r.project, undefined, { link: r.id, title: r.title }),
+});
+registerWorkspace("home", { view: Dashboard });
+registerWorkspace("tasks", {
+  view: () => <Planner type="tasks" />,
+  card: TaskCard,
+  inspector: Fields,
+  opening: "select",
+  filters: [
+    "Все",
+    "Входящие",
+    "Сегодня",
+    "Предстоящие",
+    "Просроченные",
+    "Завершённые",
+  ],
+  menu: remind,
+  local: {
+    "Показать просроченные": (s) => s.navigate("tasks", "Просроченные"),
+  },
+});
+registerWorkspace("calendar", {
+  view: Agenda,
+  card: EventCard,
+  side: CalendarSide,
+  inspector: Fields,
+  menu: remind,
+  settings: "Календари",
+});
+registerWorkspace("projects", {
+  view: () => <Planner type="projects" />,
+  card: ProjectCard,
+  inspector: Fields,
+  filters: ["Все", "Активные", "Избранное", "Архив"],
+  menu: remind,
+});
+registerWorkspace("people", {
+  view: People,
+  card: PersonCard,
+  inspector: Fields,
+  filters: ["Все", "Студент", "Дипломник", "Сотрудник", "Коллега", "Контакт"],
+  menu: remind,
+});
+registerWorkspace("reminders", {
+  view: Timeline,
+  card: ReminderCard,
+  inspector: Fields,
+  filters: [
+    "Все",
+    "Сегодня",
+    "Предстоящие",
+    "Повторяющиеся",
+    "Сработавшие",
+    "Завершённые",
+  ],
+});
+registerWorkspace("notes", {
+  view: Notes,
+  card: NoteCard,
+  inspector: Fields,
+  opening: "preview",
+  filters: ["Все", "Избранное", "Шаблоны"],
+  menu: remind,
+});
+registerWorkspace("ideas", {
+  view: Ideas,
+  card: IdeaCard,
+  inspector: Fields,
+  filters: [
+    "Все",
+    "Входящие",
+    "На рассмотрении",
+    "Запланировано",
+    "В работе",
+    "Архив",
+  ],
+});
+registerWorkspace("documents", {
+  view: Documents,
+  card: DocumentCard,
+  inspector: Fields,
+  filters: ["Все", "Недавние", "Избранное"],
+  opening: "preview",
+});
+registerWorkspace("mail", {
+  view: () => <Offline type="mail" />,
+  ready: false,
+  filters: [
+    "Все входящие",
+    "Непрочитанные",
+    "Избранные",
+    "Отправленные",
+    "Черновики",
+    "Архив",
+  ],
+  settings: "Почтовые аккаунты",
+});
+registerWorkspace("repos", {
+  view: () => <Offline type="repos" />,
+  ready: false,
+  filters: ["GitHub", "GitLab", "Избранное"],
+  settings: "Репозитории",
+});
+registerWorkspace("assistant", {
+  view: Assistant,
+  ready: false,
+  settings: "ИИ",
+});
+registerWorkspace("settings", {
+  view: Preferences,
+  filters: [
+    "Общие",
+    "Оформление",
+    "Рабочее пространство",
+    "Модули",
+    "Горячие клавиши",
+    "Календари",
+    "Почтовые аккаунты",
+    "Репозитории",
+    "ИИ",
+    "Хранилище",
+    "Безопасность",
+    "Резервное копирование",
+    "О приложении",
+  ],
+});
+registerWorkspace("kit", { view: Kit });
+for (const id of ["stars", "explorer"])
+  registerWorkspace(id, {
+    view: () => <Explorer favorites={id === "stars"} />,
+  });

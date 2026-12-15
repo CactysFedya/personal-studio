@@ -46,6 +46,8 @@ try {
   await p.getByText("Новая задача").click();
   await p.getByPlaceholder("Название").fill("Личная запись");
   await p.getByLabel("Напомнить", { exact: true }).fill("2020-01-01T10:00");
+  assert.equal(await p.locator(".bottom").count(), 0);
+  await p.keyboard.press("Control+j");
   await p.locator(".bottom").waitFor();
   await sync();
   await p.reload();
@@ -60,7 +62,8 @@ try {
       .count(),
     1,
   );
-  await p.getByTitle("Настройки").click();
+  await p.locator("nav").getByTitle("Настройки").click();
+  await p.locator("aside").getByText("Резервное копирование").click();
   await p.getByText("Сохранить копию на сервере").click();
   await p.waitForTimeout(200);
   await p.getByText("Удалить демонстрационные записи").click();
@@ -74,6 +77,7 @@ try {
   await sync();
   assert.ok((await read()).items.length > 1);
   await p.locator("nav").getByTitle("Календарь").click();
+  await p.getByTitle("Действия календаря").click();
   const [file] = await Promise.all([
     p.waitForEvent("download"),
     p.getByTitle("Экспорт ICS").click(),
