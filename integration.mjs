@@ -154,6 +154,7 @@ try {
   assert.equal(email.meta.read, "1");
   assert.ok(records.some((r) => r.type === "tasks" && r.link === email.id));
   await nav("Репозитории");
+  await p.getByText("Локальные снимки JSON", { exact: true }).click();
   await p.getByLabel("Репозиторий", { exact: true }).fill("demo/studio");
   const json = {
     name: "issues.json",
