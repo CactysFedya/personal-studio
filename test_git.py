@@ -174,10 +174,11 @@ class Tests(unittest.TestCase):
         self.mock = Fixture()
         self.enterContext(patch("git_service.service.GitHub", self.mock.provider))
         app = FastAPI()
-        mount(app, backend.connect)
+        self.scheduler = mount(app, backend.connect)
         self.api = TestClient(
             app, base_url="http://localhost", headers={"X-Studio": "1"}
         )
+        self.addCleanup(self.api.close)
 
     def post(self, path="sync", **args):
         return self.api.post("/api/git/" + path, json=dict(repo="42", **args))
@@ -262,6 +263,80 @@ class Tests(unittest.TestCase):
         self.mock.errors = {"/repositories/42": 429}
         self.assertIn("Лимит", self.post().json()["message"])
         self.assertIn("Пауза", self.post().json()["message"])
+
+
+    def test_auto_sync_without_browser_and_respects_pause(self):
+        import time
+        self.login()
+        self.assertEqual(self.post(auto=True, minutes=1, categories=["issues"]).status_code, 200)
+        clock = [time.time() + 120]
+        self.scheduler.clock = lambda: clock[0]
+        self.mock.state = "closed"
+        self.assertTrue(self.scheduler.tick())
+        self.assertEqual(next(x for x in self.view()["rows"] if x["kind"] == "issues")["state"], "closed")
+        count = len(self.mock.calls)
+        self.assertFalse(self.scheduler.tick())
+        self.assertEqual(len(self.mock.calls), count)
+        self.post("pause")
+        clock[0] += 120
+        self.assertFalse(self.scheduler.tick())
+        self.assertEqual(len(self.mock.calls), count)
+
+    def test_auto_retry_interval_and_cached_data(self):
+        import time
+        self.login()
+        self.post(auto=True, minutes=1, categories=["issues"])
+        clock = [time.time() + 120]
+        self.scheduler.clock = lambda: clock[0]
+        self.mock.errors = {"/repositories/42": 404}
+        self.assertTrue(self.scheduler.tick())
+        self.assertTrue(self.view()["repos"][0]["error"] or self.view()["repos"][1]["error"])
+        self.assertTrue(any(x["kind"] == "issues" for x in self.view()["rows"]))
+        count = len(self.mock.calls)
+        self.assertFalse(self.scheduler.tick())
+        self.assertEqual(len(self.mock.calls), count)
+        self.mock.errors = {}
+        clock[0] += 61
+        self.assertTrue(self.scheduler.tick())
+        self.assertFalse(any(x["error"] for x in self.view()["repos"]))
+        self.post("disconnect", account="11")
+        clock[0] += 120
+        self.assertFalse(self.scheduler.tick())
+
+    def test_auto_sync_skips_busy_lock_and_rate_limited_account(self):
+        import time
+        from threading import Event, Thread
+        self.login()
+        self.post(auto=True, minutes=1, categories=["issues"])
+        self.scheduler.clock = lambda: time.time() + 120
+        entered, release = Event(), Event()
+        def hold():
+            with self.scheduler.lock:
+                entered.set()
+                release.wait(5)
+        thread = Thread(target=hold)
+        thread.start()
+        try:
+            self.assertTrue(entered.wait(2))
+            self.assertFalse(self.scheduler.tick())
+        finally:
+            release.set()
+            thread.join(5)
+        client = self.scheduler.providers["11"]
+        client.blocked = self.scheduler.clock() + 120
+        self.assertFalse(self.scheduler.tick())
+        client.blocked = 0
+        self.assertTrue(self.scheduler.tick())
+
+    def test_scheduler_lifespan_stops_and_clears_session(self):
+        app = FastAPI()
+        scheduler = mount(app, backend.connect)
+        with TestClient(app, base_url="http://localhost", headers={"X-Studio": "1"}) as api:
+            self.assertTrue(scheduler.thread.is_alive())
+            self.assertEqual(api.post("/api/git/connect", json={"token": "synthetic-only"}).status_code, 200)
+            self.assertIn("11", scheduler.providers)
+        self.assertIsNone(scheduler.thread)
+        self.assertFalse(scheduler.providers)
 
     def test_migration(self):
         with sqlite3.connect(backend.database) as db:

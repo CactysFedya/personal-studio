@@ -1,11 +1,13 @@
 """One owner, one process. Serialized jobs, independent read snapshots."""
 
 import json
-from contextlib import closing
+import asyncio
+from contextlib import closing, asynccontextmanager
 from datetime import datetime, timezone
 from threading import RLock
 from fastapi import Request, HTTPException
 from .provider import GitHub, CATEGORIES, DEFAULT, ProviderError, slug
+from .scheduler import AutoSync
 
 
 def now():
@@ -136,6 +138,23 @@ def sync(db, client, rid, args):
 def mount(app, connect):
     providers = {}
     lock = RLock()
+    scheduler = AutoSync(connect, providers, lock, sync, event)
+    previous_lifespan = app.router.lifespan_context
+
+    @asynccontextmanager
+    async def lifespan(application):
+        async with previous_lifespan(application) as state:
+            scheduler.start()
+            try:
+                yield state
+            finally:
+                await asyncio.to_thread(scheduler.stop)
+                with lock:
+                    for provider in providers.values():
+                        provider.close()
+                    providers.clear()
+
+    app.router.lifespan_context = lifespan
 
     @app.get("/api/git/view")
     def view():
@@ -270,7 +289,11 @@ def mount(app, connect):
                     register(db, aid, repo)
                     return {"repo": repo, "message": repo["full_name"]}
                 if action == "sync":
-                    return {"message": sync(db, client, rid, args)}
+                    try:
+                        return {"message": sync(db, client, rid, args)}
+                    finally:
+                        if not (args.get("pull") or args.get("path") or args.get("saveOnly")):
+                            scheduler.attempted_now(rid)
                 raise HTTPException(404)
             except ProviderError as exc:
                 raise HTTPException(exc.status, str(exc)) from None
@@ -279,3 +302,5 @@ def mount(app, connect):
             finally:
                 if action == "connect" and client and client not in providers.values():
                     client.close()
+
+    return scheduler

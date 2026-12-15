@@ -192,21 +192,27 @@ export function useGit(local: R[], notify: (m: string) => void) {
     [message, M] = useState(""),
     [online, O] = useState(false);
   const pending = useRef(new Set<string>());
-  const last = useRef(new Map<string, number>());
+  const refreshVersion = useRef(0);
   async function refresh() {
+    const version = ++refreshVersion.current;
     try {
       const res = await requestAPI("/api/git/view", { cache: "no-store" });
       if (!res.ok) throw Error();
       const v = await res.json();
       if (!v.accounts) throw Error();
-      set(v);
-      O(true);
+      if (version === refreshVersion.current) {
+        set(v);
+        O(true);
+      }
     } catch {
-      O(false);
+      if (version === refreshVersion.current) O(false);
     }
   }
   useEffect(() => {
     void refresh();
+    // Poll local cache only. The backend owns all automatic GitHub requests.
+    const timer = setInterval(() => void refresh(), 15000);
+    return () => { clearInterval(timer); refreshVersion.current++; };
   }, []);
   async function call(action: string, args: object) {
     const key = action === "sync" ? JSON.stringify(args) : "";
@@ -240,29 +246,8 @@ export function useGit(local: R[], notify: (m: string) => void) {
   }
   function sync(id: string, categories?: string[], auto?: boolean) {
     const repo = id.replace(/^github:repo:/, "");
-    last.current.set(repo, Date.now());
     return call("sync", { repo, categories, auto });
   }
-  useEffect(() => {
-    if (busy || !online) return;
-    const timer = setInterval(() => {
-      const due = view.repos.find(
-        (r) =>
-          r.settings.auto &&
-          r.accounts.some((id) =>
-            view.accounts.some((a) => a.id === id && a.connected),
-          ) &&
-          Date.now() -
-            Math.max(
-              last.current.get(r.id) || 0,
-              Date.parse(r.updated || "") || 0,
-            ) >
-            60000 * (r.settings.minutes || 5),
-      );
-      if (due) void sync(due.id);
-    }, 15000);
-    return () => clearInterval(timer);
-  }, [view, busy, online]);
   const data = useMemo(() => project(local, view), [local, view]);
   return { ...view, data, busy, message, online, call, sync };
 }
