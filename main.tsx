@@ -26,7 +26,7 @@ import { modules, pages } from "./model";
 import "@fontsource-variable/roboto";
 import "@fontsource-variable/roboto-mono";
 import "./style.css";
-import "./arctic.css";
+
 import { ContextMenu, CommandPalette } from "./ui";
 import { hydrate } from "./storage";
 import { Store, controller, useStudio } from "./workbench/controller";
@@ -35,11 +35,12 @@ import { Side, Details, Bottom, Assistant } from "./workbench/panels";
 import { Bot, List } from "lucide-react";
 import { Dialog } from "./ui";
 import { Alarms } from "./modules/alarms";
-import "./soft.css";
+import { Welcome } from "./workbench/start";
+import { CreateTask } from "./modules/create";
 const panel = { editor: Editor },
-  tabs = { tab: Tab };
+  tabs = { tab: DocumentTab };
 import { Icon, popup } from "./workbench/rows";
-function Tab({ api }: IDockviewPanelHeaderProps) {
+function DocumentTab({ api }: IDockviewPanelHeaderProps) {
   const s = useStudio(),
     id = api.id;
   return (
@@ -51,6 +52,9 @@ function Tab({ api }: IDockviewPanelHeaderProps) {
     >
       <Icon id={id} />
       <span>{s.title(id)}</span>
+      {s.get(id) && s.dirty.includes(id) && (
+        <small title="Не сохранено">●</small>
+      )}
       <button
         aria-label={s.pins.includes(id) ? "Открепить" : "Закрыть"}
         onClick={(e) => {
@@ -75,7 +79,7 @@ function resize(set: (n: number) => void, axis: string) {
           Math.min(
             axis === "b" ? innerHeight * 0.55 : innerWidth * 0.38,
             axis === "l"
-              ? p.clientX - 49
+              ? p.clientX - 46
               : axis === "r"
                 ? innerWidth - p.clientX
                 : innerHeight - p.clientY - 23,
@@ -149,14 +153,27 @@ function Shell() {
       s.menu === "search" || k.toLowerCase().includes(s.query.toLowerCase()),
   );
   const def = moduleFor(s.owner),
-    canInspect = !!def?.inspector;
+    canInspect = !!def?.inspector,
+    hasSide =
+      !!def &&
+      !["home", "assistant", "kit", "explorer", "stars"].includes(s.owner) &&
+      s.prefs["side:" + s.owner] !== "off";
   return (
     <div
-      style={s.customTheme as React.CSSProperties}
+      style={
+        {
+          ...s.customTheme,
+          "--size": (s.prefs.font || 13) + "px",
+        } as React.CSSProperties
+      }
+      data-theme={
+        s.light ? "light" : s.mode === "graphite" ? "graphite" : "dark"
+      }
       className={"shell " + (s.light ? "light" : "")}
       onClick={() => s.C(null)}
     >
       <Alarms />
+      {s.pending && <CreateTask initial={s.pending} />}
       <header>
         <Layers className="logo" />
         Personal Studio
@@ -167,7 +184,11 @@ function Shell() {
           <Search />
           Поиск в рабочей области<kbd>Ctrl K</kbd>
         </button>
-        <button title="Проводник" onClick={commands.Проводник}>
+        <button
+          title="Проводник"
+          disabled={!hasSide}
+          onClick={commands.Проводник}
+        >
           <PanelLeft />
         </button>
         <button title="Нижняя панель" onClick={commands.Уведомления}>
@@ -211,7 +232,7 @@ function Shell() {
               if (s.ref.current?.getPanel("assistant")) s.open("assistant");
               else {
                 s.chat(!s.assistant);
-                s.B(s.assistant ? 0 : 300);
+                s.B(s.assistant ? 0 : 286);
               }
             }}
           >
@@ -224,21 +245,24 @@ function Shell() {
             <Settings />
           </button>
         </nav>
-        {!!left && (
+        {!!left && hasSide && (
           <aside style={{ width: left }}>
             <div className="handle" onPointerDown={resize(s.L, "l")} />
             <Side />{" "}
           </aside>
         )}
         <article>
-          <div className="dock dockview-theme-dark">
+          <div
+            className={"dock dockview-theme-" + (s.light ? "light" : "dark")}
+          >
             <DockviewReact
               components={panel}
               tabComponents={tabs}
               onReady={s.ready}
               rightHeaderActionsComponent={Tools}
-              watermarkComponent={Welcome}
+              watermarkComponent={() => null}
             />
+            {!s.tabIds.length && <Welcome />}
           </div>
           {!!bottom && (
             <div className="bottom" style={{ height: bottom }}>
@@ -260,7 +284,7 @@ function Shell() {
         </Dialog>
       )}
       <footer>
-        <Layers /> Personal Studio <span>v0.3</span>
+        <Layers /> Personal Studio <span>v0.4</span>
         {s.demo && (
           <button onClick={() => s.open("settings")}>Демоданные</button>
         )}
@@ -304,10 +328,6 @@ function Tools() {
       </button>
     </div>
   );
-}
-function Welcome() {
-  const s = useStudio();
-  return <button onClick={() => s.open("home")}>Открыть обзор</button>;
 }
 function Editor({ api }: IDockviewPanelProps) {
   const s = useStudio(),

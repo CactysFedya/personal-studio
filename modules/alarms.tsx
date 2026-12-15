@@ -32,7 +32,11 @@ export function Alarms() {
         );
         s.notify("Напоминание • " + r.title);
 
-        if ("Notification" in window && Notification.permission === "granted") {
+        if (
+          s.prefs.alerts !== "off" &&
+          "Notification" in window &&
+          Notification.permission === "granted"
+        ) {
           try {
             new Notification(r.title).onclick = () => s.open(r.id);
           } catch (err) {
@@ -44,6 +48,6 @@ export function Alarms() {
     check();
     const timer = setInterval(check, 15000);
     return () => clearInterval(timer);
-  }, [s.data]);
+  }, [s.data, s.prefs.alerts]);
   return null;
 }

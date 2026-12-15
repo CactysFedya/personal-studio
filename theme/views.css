@@ -1,0 +1,370 @@
+body {
+  margin: 0;
+}
+.shell :focus:not(:focus-visible),
+.shell .dv-tab:focus:not(:focus-visible) {
+  outline: none;
+}
+.shell :focus-visible,
+.shell .dv-tab:focus-visible {
+  outline: 1px solid var(--focus) !important;
+  outline-offset: -2px;
+}
+.shell .dv-tab:not(.dv-active-tab):hover {
+  background: var(--hover) !important;
+}
+.shell .dv-active-tab .tab {
+  font-weight: 400;
+}
+.shell .dv-tab.dv-active-tab {
+  box-shadow: inset 0 1px var(--accent);
+}
+.shell .dv-tab .tab button {
+  padding: 3px;
+}
+.shell .dv-tab .tab button:hover {
+  background: var(--hover);
+}
+.shell .dv-tab small {
+  color: var(--warn);
+}
+.shell .dock {
+  position: relative;
+}
+.shell .dock .dv-dockview {
+  --dv-background-color: var(--bg);
+  --dv-group-view-background-color: var(--card);
+  --dv-activegroup-hiddenpanel-tab-color: var(--muted);
+  --dv-tabs-and-actions-container-background-color: var(--panel);
+  --dv-separator-border: var(--line);
+  --dv-paneview-active-outline-color: var(--focus);
+  background: var(--bg);
+}
+.shell :is(.dv-watermark, .dv-empty-container) {
+  background: var(--bg);
+}
+.shell .branch.selected,
+.shell nav button.on {
+  background: var(--active);
+  color: var(--fg);
+}
+.shell nav button.on {
+  color: var(--accent);
+  border-left: 2px solid currentColor;
+}
+.shell :is(input, textarea, select, button) {
+  font-family: inherit;
+}
+.shell :is(.branch, .row, .tab, .bar, .editor, .search) {
+  font-size: var(--size);
+}
+.shell .listGroup {
+  border: 0;
+  padding: 0;
+}
+.shell h1 {
+  font-size: 19px;
+  font-weight: 500;
+  letter-spacing: normal;
+}
+.shell h3 {
+  font-size: 14px;
+  font-weight: 500;
+}
+.shell aside .treeHead {
+  height: 27px;
+}
+.shell .popup {
+  border-radius: 4px;
+}
+.welcome {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-items: center;
+  justify-items: center;
+  overflow: auto;
+  background: var(--bg);
+  color: var(--fg);
+}
+.welcome > div {
+  width: min(600px, 90%);
+  padding: 28px 0;
+}
+.welcome .mark {
+  width: 42px;
+  height: 42px;
+  color: var(--accent);
+  margin-bottom: 14px;
+}
+.welcome h1 {
+  font-size: 25px;
+}
+.welcomeLinks {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 36px;
+  margin-top: 24px;
+}
+.welcomeLinks button {
+  width: 100%;
+  color: var(--accent);
+  padding: 6px;
+  overflow-wrap: anywhere;
+}
+.welcomeLinks kbd {
+  color: var(--muted);
+}
+.composer {
+  width: min(488px, 95vw);
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--card);
+  color: var(--fg);
+  box-shadow: var(--shadow);
+}
+.composer::backdrop {
+  background: rgb(18 28 42 / 20%);
+}
+.composer form {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+}
+.composer :is(.bar, h3, input, textarea, select) {
+  margin: 0;
+}
+.composer form > input {
+  font-size: 16px;
+  height: 34px;
+}
+.composer textarea {
+  min-height: 56px;
+}
+.composer summary,
+.properties summary {
+  cursor: pointer;
+  color: var(--muted);
+}
+.composer .pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.composer details .pair {
+  margin-top: 12px;
+}
+.composer label {
+  display: grid;
+  padding: 0;
+  gap: 4px;
+  height: auto;
+  font-size: 12px;
+  text-transform: none;
+  font-weight: 400;
+  letter-spacing: normal;
+}
+.composer label > * {
+  width: 100%;
+  font-size: 13px;
+}
+.properties {
+  border-top: 1px solid var(--line);
+  margin: 8px 0;
+}
+.properties summary {
+  font-weight: 500;
+  padding: 7px 2px;
+  color: var(--fg);
+}
+.properties .fields,
+.properties .fields .fields {
+  display: block;
+  margin: 0;
+}
+.properties .fields > span,
+.right .fields > span {
+  display: grid;
+  grid-template-columns: minmax(76px, 38%) minmax(0, 1fr);
+  align-items: center;
+  gap: 5px;
+  margin: 0;
+  font-size: 12px;
+  min-height: 31px;
+  overflow-wrap: anywhere;
+}
+.properties .fields :is(input, select),
+.right .fields :is(input, select) {
+  height: 28px;
+  padding: 2px 4px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--fg);
+  font-size: 12px;
+}
+.properties .fields :is(input, select):is(:hover, :focus),
+.right .fields :is(input, select):is(:hover, :focus) {
+  border-color: var(--line);
+  background: var(--card);
+}
+option {
+  color: var(--fg);
+  background: var(--card);
+}
+.content:has(.day) {
+  max-width: 1450px;
+  padding: 18px 3%;
+}
+.day .heading {
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.day h1 {
+  margin-right: 12px;
+}
+.metrics {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--line);
+  padding: 12px 0;
+  margin-bottom: 12px;
+}
+.metrics button {
+  font-size: 12px;
+  color: var(--muted);
+  padding: 4px 12px 4px 2px;
+}
+.metrics strong {
+  font-weight: 500;
+  font-size: 24px;
+  color: var(--fg);
+}
+.metrics .urgent {
+  color: var(--warn);
+}
+.overview {
+  display: grid;
+  grid-template-columns: minmax(0, 1.22fr) minmax(0, 1fr);
+  gap: 16px 32px;
+  align-items: start;
+}
+.overview section {
+  min-width: 0;
+}
+.overview h3 {
+  margin: 0;
+  min-height: 34px;
+  border-bottom: 1px solid var(--line);
+}
+.overview h3 small,
+.appointment small {
+  font-weight: 400;
+  color: var(--muted);
+  font-size: 12px;
+}
+.overview h3 button {
+  gap: 3px;
+  font-size: 12px;
+}
+.appointment {
+  width: 100%;
+  height: 32px;
+  border-bottom: 1px solid var(--soft);
+  border-radius: 0;
+  padding: 0 4px;
+  gap: 10px;
+}
+.appointment :is(span, small) {
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.appointment time {
+  font-size: 12px;
+  min-width: 110px;
+}
+.appointment .progress {
+  width: 72px;
+  margin: 0;
+}
+.overview .row > span {
+  white-space: nowrap;
+}
+.overview p {
+  margin: 10px 0;
+}
+.editor[data-view="settings"] .content {
+  max-width: 900px;
+  margin: 0;
+}
+.editor[data-view="settings"] label {
+  font-size: 13px;
+  padding: 0;
+  text-transform: none;
+  font-weight: 400;
+  letter-spacing: normal;
+}
+.shell .fc .category5 {
+  --tone: var(--success);
+  border-left-style: dashed !important;
+}
+.shell .fc .alarmEvent .fc-event-title:before {
+  content: "◷ ";
+}
+@container (max-width:850px) {
+  .overview {
+    display: block;
+  }
+  .overview section {
+    margin-bottom: 16px;
+  }
+  .metrics {
+    gap: 6px;
+  }
+  .day .heading i {
+    display: none;
+  }
+  .appointment small {
+    display: none;
+  }
+}
+@container (max-width:440px) {
+  .day h1 {
+    width: 100%;
+  }
+  .row small {
+    display: none;
+  }
+  .record,
+  .content {
+    padding: 8px;
+  }
+  .properties .fields > span {
+    display: block;
+  }
+  .appointment time {
+    min-width: 72px;
+  }
+}
+@media (max-height: 790px) {
+  .content:has(.day) {
+    padding-block: 10px;
+  }
+  .metrics {
+    padding: 4px 0;
+    margin: 4px 0;
+  }
+  .overview {
+    row-gap: 8px;
+  }
+  .overview .row,
+  .overview .appointment {
+    height: 30px;
+  }
+  .overview h3 {
+    min-height: 31px;
+  }
+}

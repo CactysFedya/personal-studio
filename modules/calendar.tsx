@@ -183,7 +183,7 @@ export function CalendarSide() {
       {calendars.map((x, i) => (
         <div className="bar" key={x}>
           <Checkbox
-            style={{ accentColor: colors[i] }}
+            style={{ accentColor: colors[i % colors.length] }}
             checked={!off.includes(x)}
             aria-label={x}
             onChange={() =>
@@ -210,15 +210,28 @@ export function Agenda() {
   const box = useRef<HTMLDivElement>(null);
   const api = () => ref.current!.getApi();
   const category = (r: R) =>
-    r.type === "tasks" ? calendars[4] : r.calendar || calendars[0];
-  const rows = s.data.filter(
-    (r) =>
-      (r.type === "calendar" || (r.type === "tasks" && !r.done)) &&
-      !off.includes(category(r)) &&
-      (r.title + " " + r.details + " " + r.place)
-        .toLowerCase()
-        .includes(query.toLowerCase()),
-  );
+    r.type === "tasks"
+      ? calendars[4]
+      : r.type === "reminders"
+        ? calendars[6]
+        : r.meta?.kind === "work"
+          ? calendars[5]
+          : r.calendar || calendars[0];
+  const rows = s.data
+    .map((r) =>
+      r.type === "reminders" && r.alarm
+        ? { ...r, date: r.alarm.slice(0, 10), time: r.alarm.slice(11, 16) }
+        : r,
+    )
+    .filter(
+      (r) =>
+        (r.type === "calendar" ||
+          (["tasks", "reminders"].includes(r.type) && !r.done)) &&
+        !off.includes(category(r)) &&
+        (r.title + " " + r.details + " " + r.place)
+          .toLowerCase()
+          .includes(query.toLowerCase()),
+    );
   useEffect(() => {
     const el = box.current;
     if (!el) return;
@@ -323,11 +336,14 @@ export function Agenda() {
             initialDate={focus}
             initialView={views[view]}
             slotEventOverlap={false}
+            defaultTimedEventDuration="00:15:00"
             eventClassNames={({ event }) => {
               const r = s.get(event.id);
               return r?.type === "tasks"
                 ? ["deadline"]
-                : ["category" + (r ? calendars.indexOf(category(r)) : 0)];
+                : r?.type === "reminders"
+                  ? ["deadline", "alarmEvent"]
+                  : ["category" + (r ? calendars.indexOf(category(r)) : 0)];
             }}
             eventDidMount={({ el, event }) => {
               el.title = event.title;
@@ -374,7 +390,12 @@ export function Agenda() {
                           .slice(0, 10);
                       return {
                         id: r.id,
-                        title: r.title || "Без названия",
+                        title:
+                          (r.meta?.kind === "work"
+                            ? "Интервал · "
+                            : r.type === "reminders"
+                              ? "Напомнить · "
+                              : "") + (r.title || "Без названия"),
                         start: date + (all ? "" : "T" + r.time),
                         end: all
                           ? r.endDay
@@ -384,9 +405,9 @@ export function Agenda() {
                             ? end + "T" + r.body
                             : undefined,
                         allDay: !!all,
-                        color: colors[idx],
+                        color: colors[idx % colors.length],
                         textColor: "var(--fg)",
-                        editable: !r.repeat,
+                        editable: !r.repeat && r.type !== "reminders",
                         durationEditable: r.type === "calendar",
                       };
                     }),

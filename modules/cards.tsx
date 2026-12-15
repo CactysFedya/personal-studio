@@ -609,17 +609,6 @@ export function IdeaCard({ r }: Props) {
   return (
     <div className="record">
       <Title r={r} />
-      <select
-        aria-label="Этап"
-        value={r.status}
-        onChange={(e) => s.update(r, { status: e.target.value })}
-      >
-        {moduleFor("ideas")!
-          .filters!.slice(1)
-          .map((x) => (
-            <option key={x}>{x}</option>
-          ))}
-      </select>
       <Description r={r} />
       <Attachments r={r} />
       <div className="bar">

@@ -64,7 +64,13 @@ export function Rows({ rows }: { rows: R[] }) {
             )}
             <span>{s.title(r.id)}</span>
             {p && (
-              <small style={{ color: p.color, background: p.color + "17" }}>
+              <small
+                style={{
+                  borderLeft: "2px solid " + p.color,
+                  color: "var(--muted)",
+                  background: "var(--panel)",
+                }}
+              >
                 {p.title}
               </small>
             )}

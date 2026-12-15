@@ -19,7 +19,19 @@ export function saved<T>(key: string, initial: T) {
 export const Store = createContext<ReturnType<typeof controller>>(null!);
 export const useStudio = () => useContext(Store);
 export function controller() {
-  const [data, setData, status] = useRecords(),
+  const [pending, draft] = useState<R | null>(null),
+    [recent, visit] = saved<string[]>("recent", []),
+    [prefs, setPrefs] = saved<Record<string, string>>("preferences", {}),
+    [widgets, setWidgets] = saved<string[]>("daySections", [
+      "tasks",
+      "calendar",
+      "attention",
+      "mail",
+      "projects",
+    ]);
+  const pref = (name: string, value: string) =>
+    setPrefs((old) => ({ ...old, [name]: value }));
+  const [data, setData, status, dirty] = useRecords(),
     [demo, setDemo] = saved("demo", true),
     [mode, setMode] = saved("theme", read("light", true) ? "light" : "dark"),
     [customTheme, setCustom] = saved<Record<string, string>>("tokens", {}),
@@ -30,7 +42,7 @@ export function controller() {
     ),
     [pins, pin] = saved<string[]>("pins", []),
     [logs, log] = saved<string[]>("history", []),
-    [left, L] = saved("left", 240),
+    [left, L] = saved("left", 250),
     [right, B] = saved("right", 0),
     [bottom, D] = saved("bottom", 0),
     [hidden, hide] = saved<string[]>("hidden", []);
@@ -120,9 +132,10 @@ export function controller() {
   function inspect(id: string, source = active) {
     select((prev) => ({ ...prev, [source]: id }));
     chat(false);
-    B(right || 300);
+    B(right || 286);
   }
   function browse(id: string) {
+    if (prefs.preview === "off") return open(id);
     if (peek && peek !== id && !pins.includes(peek))
       ref.current?.getPanel(peek)?.api.close();
     const exists = ref.current?.getPanel(id);
@@ -148,6 +161,18 @@ export function controller() {
       [new Date().toLocaleTimeString("ru") + "  " + text, ...l].slice(0, 100),
     );
   }
+  function createTask(r: R, expand = false) {
+    const name = r.title.trim();
+    if (!name || r.type !== "tasks") return;
+    const record = { ...r, title: name };
+    setData((d) => (d.some((x) => x.id === record.id) ? d : [record, ...d]));
+    draft(null);
+    notify("Создание • " + name);
+    if (expand) {
+      open(r.id, false, name);
+      inspect(r.id, r.id);
+    }
+  }
   function add(
     type: string,
     project = "",
@@ -162,12 +187,22 @@ export function controller() {
     }
     if (date !== undefined) r.date = date;
     Object.assign(r, extra);
+    if (type === "tasks") {
+      draft(r);
+      return;
+    }
     setData((d) => [r, ...d]);
     if (type !== "notes") inspect(r.id, r.id);
     open(r.id, false, r.title || "Без названия");
     notify("Создание • " + title(type));
   }
   function update(r: R, changes: Partial<R>) {
+    if (
+      r.type === "tasks" &&
+      changes.title !== undefined &&
+      !changes.title.trim()
+    )
+      return;
     if (peek === r.id) preview("");
     if (changes.parent || changes.depends) {
       const key = changes.parent ? "parent" : "depends";
@@ -263,10 +298,10 @@ export function controller() {
     Ассистент: () => open("assistant"),
     "Сменить тему": () => theme(!light),
     "Разделить редактор": split,
-    Проводник: () => L(left ? 0 : 240),
+    Проводник: () => L(left ? 0 : 250),
     Свойства: () => {
       chat(false);
-      B(assistant ? right || 280 : right ? 0 : 280);
+      B(assistant ? right || 286 : right ? 0 : 286);
     },
     Уведомления: () => D(bottom ? 0 : 155),
   };
@@ -304,6 +339,7 @@ export function controller() {
   }
   useEffect(() => {
     function key(e: KeyboardEvent) {
+      if (pending) return;
       if (e.key === "Escape") {
         showProps("");
         M("");
@@ -335,6 +371,8 @@ export function controller() {
     ref.current = api;
     api.onDidActivePanelChange((p) => {
       A(p?.id || "");
+      if (p && !page(p.id))
+        visit((prev) => [p.id, ...prev.filter((x) => x !== p.id)].slice(0, 12));
       showProps("");
       chat(false);
     });
@@ -352,16 +390,24 @@ export function controller() {
       null,
     );
     try {
-      if (layout) api.fromJSON(layout);
+      if (
+        layout &&
+        prefs.restore !== "off" &&
+        Object.keys(layout.panels).length
+      )
+        api.fromJSON(layout);
     } catch (err) {
       console.error(err);
       api.clear();
     }
     if (!api.panels.length) {
-      open("tasks");
-      open("calendar");
-      open("home");
-      api.getPanel("home")?.api.moveTo({ group: api.activeGroup!, index: 0 });
+      if (
+        layout &&
+        !Object.keys(layout.panels || {}).length &&
+        prefs.restore !== "off"
+      )
+        A("");
+      else open("home");
     }
     for (const panel of [...api.panels])
       if (["today", "inbox"].includes(panel.id)) {
@@ -373,6 +419,15 @@ export function controller() {
     api.onDidLayoutChange(sync);
   }
   return {
+    dirty,
+    pending,
+    draft,
+    createTask,
+    recent,
+    prefs,
+    pref,
+    widgets,
+    setWidgets,
     data,
     filters,
     filter,

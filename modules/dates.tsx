@@ -5,6 +5,8 @@ export const calendars = [
   "Университет",
   "Исследования",
   "Сроки задач",
+  "Интервалы работы",
+  "Напоминания",
 ];
 export const frequencies = ["DAILY", "WEEKLY", "MONTHLY", "YEARLY"];
 export const states = ["В очереди", "В работе", "Готово"];

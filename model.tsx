@@ -114,6 +114,20 @@ register({ id: "ideas", title: "Идеи", icon: Lightbulb, singular: "идею"
 register({ id: "documents", title: "Документы", icon: Files });
 register({ id: "mail", title: "Почта", icon: Mail });
 register({ id: "repos", title: "Репозитории", icon: GitBranch });
+const defaultOrder = [
+  "home",
+  "tasks",
+  "calendar",
+  "mail",
+  "projects",
+  "people",
+  "notes",
+  "ideas",
+  "documents",
+  "repos",
+  "reminders",
+];
+modules.sort((a, b) => defaultOrder.indexOf(a.id) - defaultOrder.indexOf(b.id));
 export const pages: Module[] = [
   ...modules,
   { id: "assistant", title: "Ассистент", icon: Bot },

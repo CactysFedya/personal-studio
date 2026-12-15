@@ -19,7 +19,7 @@ import {
   Trash2,
   Bot,
 } from "lucide-react";
-import { type RecordItem as R } from "../model";
+import { modules, type RecordItem as R } from "../model";
 import { Tabs, TreeView, SearchInput } from "../ui";
 import { useStudio, saved } from "./controller";
 import { moduleFor } from "./registry";
@@ -117,47 +117,14 @@ export function Navigation() {
   const folders = [
     ...new Set(records.map((r) => r.meta?.folder || "Без папки")),
   ];
-  if (type === "home")
-    return (
-      <>
-        <div className="todayLabel">
-          <CalendarDays />
-          {new Date().toLocaleDateString("ru", {
-            day: "numeric",
-            month: "long",
-            year: "numeric",
-          })}
-        </div>
-        <Section title="Быстрый сбор">
-          {["tasks", "calendar", "notes", "ideas", "reminders"].map((id) => (
-            <button key={id} className="branch" onClick={() => s.add(id)}>
-              <Plus />{" "}
-              {
-                (
-                  {
-                    tasks: "Задача",
-                    calendar: "Событие",
-                    notes: "Заметка",
-                    ideas: "Идея",
-                    reminders: "Напоминание",
-                  } as Record<string, string>
-                )[id]
-              }
-            </button>
-          ))}
-        </Section>
-        <Section title="Избранное">
-          {s.data.some((r) => r.star) ? (
-            s.data.filter((r) => r.star).map((r) => leaf(r))
-          ) : (
-            <p>Отметьте запись звёздочкой</p>
-          )}
-        </Section>
-      </>
-    );
   return (
     <>
       {m?.filters?.map((x, i) => option(x, x, i))}
+      {type === "settings" && (
+        <Section title="Параметры модулей">
+          {modules.map((x) => option(x.title))}
+        </Section>
+      )}
       {type === "tasks" && (
         <>
           <Section title="Проекты">

@@ -51,7 +51,8 @@ export function Planner({ type }: { type: string }) {
                 : choice === "Активные"
                   ? !r.done
                   : true
-          : filter === "Все" ||
+          : (/^\d{4}-/.test(filter) && r.date === filter) ||
+            filter === "Все" ||
             (filter === "Завершённые" && r.done) ||
             (!r.done &&
               ((filter === "Сегодня" && r.date === day()) ||
@@ -150,9 +151,9 @@ export function Planner({ type }: { type: string }) {
             const r = item("tasks", text.trim(), project);
             if (choice === "Предстоящие") r.date = day(1);
             if (choice.startsWith("#")) r.tags = choice.slice(1);
-            s.setData((d) => [r, ...d]);
+            s.createTask(r);
             setText("");
-            s.notify("Создание • " + r.title);
+
             if (["Просроченные", "Завершённые"].includes(choice))
               s.navigate(type, "Все");
             Q("");

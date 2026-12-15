@@ -1,3 +1,4 @@
+import { sections as blocks } from "./dashboard";
 import { useEffect, useState } from "react";
 import { useStudio } from "../workbench/controller";
 import { modules, type RecordItem as R } from "../model";
@@ -14,7 +15,7 @@ function download(name: string, data: string) {
 export function ThemeSettings({ q }: { q: string }) {
   const s = useStudio();
   const tokens =
-    "bg panel rail card line fg muted accent active hover warn orange warm ok bad action paper"
+    "bg-app bg-panel bg-surface bg-hover bg-selected border text text-secondary accent success warning danger accent-hover accent-foreground orange"
       .split(" ")
       .map((x) => "--" + x);
   const sections = [
@@ -28,8 +29,9 @@ export function ThemeSettings({ q }: { q: string }) {
             s.setCustom({});
           }}
         >
-          <option value="light">Arctic Light</option>
-          <option value="dark">Arctic Dark</option>
+          <option value="light">Nodrix Light</option>
+          <option value="dark">Nodrix Dark</option>
+          <option value="graphite">Graphite</option>
           <option value="system">System</option>
         </select>
         <Button onClick={() => s.open("kit")}>UI Kit</Button>
@@ -61,7 +63,10 @@ export function ThemeSettings({ q }: { q: string }) {
                 !Object.keys(t).length ||
                 Object.entries(t).some(
                   ([k, v]) =>
-                    !tokens.includes(k) ||
+                    (!tokens.includes(k) &&
+                      !"--bg --panel --rail --card --line --fg --muted --active --hover --warn --warm --ok --bad --action --paper"
+                        .split(" ")
+                        .includes(k)) ||
                     typeof v !== "string" ||
                     !/^#[a-f0-9]{6}$/i.test(v),
                 )
@@ -93,7 +98,9 @@ export function ThemeSettings({ q }: { q: string }) {
                 )
               }
             />
-            {s.title(id)}
+            <button onClick={() => s.navigate("settings", s.title(id))}>
+              {s.title(id)}
+            </button>
             <IconButton
               title="В начало"
               onClick={() =>
@@ -136,6 +143,123 @@ export function Preferences() {
         value={query}
         onChange={(e) => setQuery(e.target.value)}
       />
+      {match("Оформление") && (
+        <>
+          <h3>Оформление</h3>
+          <button onClick={() => s.navigate("settings", "Цветовые темы")}>
+            Цветовые темы · {s.mode}
+          </button>
+          <button onClick={() => s.navigate("settings", "Типографика")}>
+            Типографика
+          </button>
+        </>
+      )}
+      {match("Типографика шрифт") && (
+        <label>
+          Roboto Variable
+          <select
+            value={s.prefs.font || "13"}
+            onChange={(e) => s.pref("font", e.target.value)}
+          >
+            {[12, 13, 14, 15].map((x) => (
+              <option key={x}>{x}</option>
+            ))}
+          </select>
+        </label>
+      )}
+      {match("Панели") && (
+        <>
+          <h3>Панели</h3>
+          <button
+            onClick={() => {
+              s.L(250);
+              s.B(286);
+              s.D(0);
+            }}
+          >
+            Стандартная ширина панелей
+          </button>
+        </>
+      )}
+      {match("Вкладки") && (
+        <>
+          <h3>Вкладки</h3>
+          {[
+            ["restore", "Восстанавливать рабочее пространство"],
+            ["preview", "Предпросмотр заметок и документов"],
+          ].map(([key, title]) => (
+            <label key={key}>
+              <Checkbox
+                checked={s.prefs[key] !== "off"}
+                onChange={(e) => s.pref(key, e.target.checked ? "on" : "off")}
+              />
+              {title}
+            </label>
+          ))}
+        </>
+      )}
+      {match("Интеграции") && <p>Почта, GitHub, GitLab и ИИ не подключены.</p>}
+      {match("Уведомления") && (
+        <label>
+          <Checkbox
+            checked={s.prefs.alerts !== "off"}
+            onChange={(e) => {
+              s.pref("alerts", e.target.checked ? "on" : "off");
+              if (e.target.checked && "Notification" in window)
+                void Notification.requestPermission();
+            }}
+          />
+          Системные уведомления при открытом приложении
+        </label>
+      )}
+      {match("Мой день") && (
+        <>
+          <h3>Модули / Мой день</h3>
+          {[
+            ...s.widgets,
+            ...Object.keys(blocks).filter((k) => !s.widgets.includes(k)),
+          ].map((k) => (
+            <div className="bar" key={k}>
+              <Checkbox
+                aria-label={blocks[k]}
+                checked={s.widgets.includes(k)}
+                onChange={(e) =>
+                  s.setWidgets(
+                    e.target.checked
+                      ? [...s.widgets, k]
+                      : s.widgets.filter((id) => id !== k),
+                  )
+                }
+              />
+              {blocks[k]}
+              <IconButton
+                title="В начало"
+                onClick={() =>
+                  s.setWidgets([k, ...s.widgets.filter((id) => id !== k)])
+                }
+              >
+                <ArrowUp />
+              </IconButton>
+            </div>
+          ))}
+        </>
+      )}
+      {modules
+        .filter((x) => x.id !== "home" && match(x.title))
+        .map((x) => (
+          <div key={x.id}>
+            <h3>Модули / {x.title}</h3>
+            <label>
+              <Checkbox
+                checked={s.prefs["side:" + x.id] !== "off"}
+                onChange={(e) =>
+                  s.pref("side:" + x.id, e.target.checked ? "on" : "off")
+                }
+              />
+              Показывать боковую панель раздела
+            </label>
+          </div>
+        ))}
       {match("Общие") && (
         <>
           <h3>Персональная рабочая среда</h3>
@@ -156,7 +280,7 @@ export function Preferences() {
           </Button>
           <Button
             onClick={() => {
-              s.L(236);
+              s.L(250);
               s.B(0);
               s.D(0);
             }}
@@ -165,10 +289,10 @@ export function Preferences() {
           </Button>
         </>
       )}
-      {match("Оформление тема") && (
+      {match("Цветовые темы тема") && (
         <>
           <ThemeSettings q="Цветовая" />
-          <Button onClick={() => s.theme(true)}>Вернуть Arctic Light</Button>
+          <Button onClick={() => s.theme(true)}>Вернуть Nodrix Light</Button>
         </>
       )}
       {match("Модули") && (
@@ -189,7 +313,7 @@ export function Preferences() {
           </Button>
         </>
       )}
-      {["Почтовые аккаунты", "Репозитории", "ИИ"].filter(match).map((x) => (
+      {["Почтовые аккаунты", "GitHub/GitLab", "ИИ"].filter(match).map((x) => (
         <p key={x}>
           {x} · подключение пока недоступно. Данные не отправляются.
         </p>
@@ -293,7 +417,9 @@ export function Preferences() {
           </p>
         </>
       )}
-      {match("О приложении") && <p>Personal Studio 0.3 · Arctic Soft</p>}
+      {match("О приложении") && (
+        <p>Personal Studio 0.4 · Nodrix Engineering UI</p>
+      )}
     </>
   );
 }

@@ -2,7 +2,7 @@ import { Meta } from "./cards";
 import { useStudio } from "../workbench/controller";
 import { Rows } from "../workbench/rows";
 import { colors, type RecordItem as R } from "../model";
-import { Button, PropertyGrid, Checkbox } from "../ui";
+import { Button, InspectorSection, Checkbox } from "../ui";
 import { Check } from "lucide-react";
 import { calendars, frequencies, states } from "./dates";
 export function Fields({ r }: { r: R }) {
@@ -127,15 +127,25 @@ export function Fields({ r }: { r: R }) {
           {r.meta?.modified?.slice(0, 10)}
         </p>
       )}
-      <PropertyGrid>
-        {!project && input("project", "Проект", "", options("projects"))}
-        {(event || task || r.type === "reminders") && (
+      <InspectorSection title="Основное">
+        {r.type === "ideas" && (
           <>
-            {input("date", task ? "Срок" : "Дата", "date")}
-            {!r.allDay && input("time", "Время", "time")}
-            {event && !r.allDay && input("body", "Окончание", "time")}
+            {input(
+              "status",
+              "Этап",
+              "",
+              [
+                "Входящие",
+                "На рассмотрении",
+                "Запланировано",
+                "В работе",
+                "Архив",
+              ].map((x) => [x, x]),
+            )}
+            <Meta r={r} fields={{ category: "Категория" }} />
           </>
         )}
+        {!project && input("project", "Проект", "", options("projects"))}
         {task &&
           input("priority", "Приоритет", "", [
             ["Высокий"],
@@ -160,58 +170,6 @@ export function Fields({ r }: { r: R }) {
           </span>
         )}
 
-        {event && (
-          <>
-            <span>
-              Календарь
-              <select
-                value={r.calendar || calendars[0]}
-                onChange={(e) => s.update(r, { calendar: e.target.value })}
-              >
-                {calendars.slice(0, 4).map((x) => (
-                  <option key={x}>{x}</option>
-                ))}
-              </select>
-            </span>
-            {input("place", "Место")}
-
-            {input(
-              "endDay",
-              r.allDay ? "Конец (исключая дату)" : "Дата окончания",
-              "date",
-            )}
-            <span>
-              Весь день
-              <Checkbox
-                checked={!!r.allDay}
-                onChange={(e) =>
-                  s.update(r, { allDay: e.target.checked, time: "", body: "" })
-                }
-              />
-            </span>
-          </>
-        )}
-        {(event || task || r.type === "reminders") && (
-          <>
-            {input(
-              "repeat",
-              "Повтор",
-              "",
-              frequencies.map((f, i) => [
-                f,
-                ["Ежедневно", "Еженедельно", "Ежемесячно", "Ежегодно"][i],
-              ]),
-            )}
-            {input("alarm", "Напомнить", "datetime-local")}
-          </>
-        )}
-        {(event || task || project) &&
-          input(
-            "person",
-            event ? "Участник" : "Исполнитель",
-            "",
-            options("people"),
-          )}
         {(project || task) && (
           <>
             <span>
@@ -229,6 +187,124 @@ export function Fields({ r }: { r: R }) {
                 ))}
               </select>
             </span>
+          </>
+        )}
+        {input("tags", "Теги")}
+      </InspectorSection>
+      {(task || event || project || r.type === "reminders") && (
+        <InspectorSection title="Планирование">
+          {(event || task || r.type === "reminders") && (
+            <>
+              {input("date", task ? "Срок" : "Дата", "date")}
+              {!r.allDay && input("time", "Время", "time")}
+              {event && !r.allDay && input("body", "Окончание", "time")}
+            </>
+          )}
+          {event && (
+            <>
+              <span>
+                Календарь
+                <select
+                  value={r.calendar || calendars[0]}
+                  onChange={(e) => s.update(r, { calendar: e.target.value })}
+                >
+                  {calendars.slice(0, 4).map((x) => (
+                    <option key={x}>{x}</option>
+                  ))}
+                </select>
+              </span>
+              {input("place", "Место")}
+
+              {input(
+                "endDay",
+                r.allDay ? "Конец (исключая дату)" : "Дата окончания",
+                "date",
+              )}
+              <span>
+                Весь день
+                <Checkbox
+                  checked={!!r.allDay}
+                  onChange={(e) =>
+                    s.update(r, {
+                      allDay: e.target.checked,
+                      time: "",
+                      body: "",
+                    })
+                  }
+                />
+              </span>
+            </>
+          )}
+          {(event || task || r.type === "reminders") && (
+            <>
+              {input(
+                "repeat",
+                "Повтор",
+                "",
+                frequencies.map((f, i) => [
+                  f,
+                  ["Ежедневно", "Еженедельно", "Ежемесячно", "Ежегодно"][i],
+                ]),
+              )}
+              {input("alarm", "Напомнить", "datetime-local")}
+            </>
+          )}
+          {project && (
+            <>
+              {input("milestone", "Контрольная точка")}
+              {input("date", "Целевой срок", "date")}
+            </>
+          )}
+          {task && (
+            <Button
+              onClick={() =>
+                s.add(
+                  "calendar",
+                  r.project,
+                  r.date || new Date().toLocaleDateString("sv-SE"),
+                  {
+                    title: r.title,
+                    link: r.id,
+                    time: "09:00",
+                    body: "10:00",
+                    meta: { kind: "work" },
+                  },
+                )
+              }
+            >
+              Запланировать интервал
+            </Button>
+          )}
+          {r.type === "reminders" && (
+            <Button
+              onClick={() => {
+                const when = new Date(Date.now() + 600000);
+                s.update(r, {
+                  alarm:
+                    when.toLocaleDateString("sv-SE") +
+                    "T" +
+                    when.toTimeString().slice(0, 5),
+                  fired: "",
+                  done: false,
+                });
+              }}
+            >
+              Отложить на 10 минут
+            </Button>
+          )}
+        </InspectorSection>
+      )}
+      <InspectorSection title="Связи">
+        {(event || task || project) &&
+          input(
+            "person",
+            event ? "Участник" : "Исполнитель",
+            "",
+            options("people"),
+          )}
+        {(task || project) && (
+          <>
+            {" "}
             {input(
               "parent",
               task ? "Родительская задача" : "Родительский проект",
@@ -237,21 +313,15 @@ export function Fields({ r }: { r: R }) {
             )}
           </>
         )}
-        {project && (
-          <>
-            {input("milestone", "Контрольная точка")}
-            {input("date", "Целевой срок", "date")}
-          </>
-        )}
         {task && <>{input("depends", "Зависит от", "", options("tasks"))}</>}
-        {input("tags", "Теги")}
+
         {input(
           "link",
           "Связанный объект",
           "",
           s.data.filter((x) => x.id !== r.id).map((x) => [x.id, x.title]),
         )}
-      </PropertyGrid>
+      </InspectorSection>
       {r.link && s.get(r.link) && (
         <Button onClick={() => s.open(r.link!)}>{s.title(r.link)}</Button>
       )}
