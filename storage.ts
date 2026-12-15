@@ -47,6 +47,11 @@ export function useRecords() {
       ? JSON.parse(localStorage.items)
       : seed().map((r) => ({ ...r, demo: true })),
   );
+  const [stored, ack] = useState(data);
+  const dirty =
+    stored === data
+      ? []
+      : data.filter((x) => !stored.includes(x)).map((x) => x.id);
   const [status, report] = useState(revision < 0 ? "Локально" : "SQLite");
   useEffect(() => {
     const json = JSON.stringify(data);
@@ -62,7 +67,10 @@ export function useRecords() {
     } catch {
       report("Ошибка локальной записи");
     }
-    if (revision < 0) return;
+    if (revision < 0) {
+      if (localStorage.items === json) ack(data);
+      return;
+    }
     report("Сохранение…");
     const timer = setTimeout(() => {
       queue = queue.then(async () => {
@@ -82,6 +90,7 @@ export function useRecords() {
           initialDemo = localStorage.demo;
           if (localStorage.items === json) {
             localStorage.removeItem("pending");
+            ack(data);
             report("SQLite");
           }
         } catch (err) {
@@ -91,7 +100,7 @@ export function useRecords() {
     }, 200);
     return () => clearTimeout(timer);
   }, [data]);
-  return [data, set, status] as const;
+  return [data, set, status, dirty] as const;
 }
 export async function requestAPI(path: string, options: RequestInit = {}) {
   const native = (
