@@ -19,7 +19,6 @@ import {
   Pin,
   Sun,
   Moon,
-  FileText,
   Layers,
   Database,
 } from "lucide-react";
@@ -39,24 +38,7 @@ import { Alarms } from "./modules/alarms";
 import "./soft.css";
 const panel = { editor: Editor },
   tabs = { tab: Tab };
-function Icon({ id }: { id: string }) {
-  const s = useStudio(),
-    r = s.get(id),
-    I = s.page(r?.type || id)?.icon || FileText;
-  return <I style={{ color: r?.type === "projects" ? r.color : undefined }} />;
-}
-function popup(
-  e: React.MouseEvent,
-  id: string,
-  s: ReturnType<typeof controller>,
-) {
-  e.preventDefault();
-  s.C([
-    Math.min(innerWidth - 220, e.clientX),
-    Math.max(0, Math.min(innerHeight - 350, e.clientY)),
-    id,
-  ]);
-}
+import { Icon, popup } from "./workbench/rows";
 function Tab({ api }: IDockviewPanelHeaderProps) {
   const s = useStudio(),
     id = api.id;
@@ -118,7 +100,7 @@ function Shell() {
       s.pin(pinned ? s.pins.filter((x) => x !== id) : [...s.pins, id]);
     },
   };
-  if (!pinned)
+  if (!pinned && s.ref.current?.getPanel(id))
     actions["Закрыть"] = () => s.ref.current?.getPanel(id)?.api.close();
   if (rec) {
     actions[rec.star ? "Убрать из избранного" : "В избранное"] = () =>

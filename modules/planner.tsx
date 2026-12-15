@@ -11,7 +11,7 @@ import {
   Checkbox,
 } from "../ui";
 import { Plus } from "lucide-react";
-import { states, dateOf, timeOf } from "./dates";
+import { states } from "./dates";
 import { ProjectList } from "./cards";
 export function Planner({ type }: { type: string }) {
   const s = useStudio(),
@@ -26,8 +26,7 @@ export function Planner({ type }: { type: string }) {
     project = choice.startsWith("p:") ? choice.slice(2) : "",
     filter = project || choice.startsWith("#") ? "Все" : choice;
   const task = type === "tasks",
-    projects = type === "projects",
-    alarms = false;
+    projects = type === "projects";
   const [group, G] = saved(type + "Group", "Без группировки"),
     { presets, save } = s;
   const rows = s.data
@@ -109,7 +108,7 @@ export function Planner({ type }: { type: string }) {
           values={[
             "Список",
             "Таблица",
-            ...(alarms ? [] : ["Kanban"]),
+            "Kanban",
             ...(projects ? ["Дорожная карта"] : []),
           ]}
           value={view}
@@ -192,7 +191,7 @@ export function Planner({ type }: { type: string }) {
         </div>
       ) : view === "Список" && projects ? (
         <ProjectList rows={rows} />
-      ) : view === "Список" && !alarms ? (
+      ) : view === "Список" ? (
         <>
           {!rows.length && <p>Нет записей</p>}
           {Array.from(groups, ([title, records]) => (
@@ -264,7 +263,7 @@ export function Planner({ type }: { type: string }) {
               "Название",
               projects ? "Этап" : "Проект",
               "Срок",
-              alarms ? "Повторить" : projects ? "Прогресс" : "Приоритет",
+              projects ? "Прогресс" : "Приоритет",
               "Статус",
             ]}
           >
@@ -299,31 +298,8 @@ export function Planner({ type }: { type: string }) {
                       ? s.title(r.project)
                       : "—"}
                 </td>
-                <td>
-                  {alarms && r.alarm
-                    ? r.alarm.replace("T", " ")
-                    : r.date + " " + r.time}
-                </td>
-                <td>
-                  {projects ? (
-                    progress(r)
-                  ) : alarms ? (
-                    <Button
-                      onClick={() => {
-                        const d = new Date(Date.now() + 600000);
-                        s.update(r, {
-                          alarm: dateOf(d) + "T" + timeOf(d),
-                          fired: "",
-                          done: false,
-                        });
-                      }}
-                    >
-                      +10 мин
-                    </Button>
-                  ) : (
-                    r.priority
-                  )}
-                </td>
+                <td>{r.date + " " + r.time}</td>
+                <td>{projects ? progress(r) : r.priority}</td>
                 <td>
                   <Button
                     onClick={() => move(r, r.done ? states[0] : states[2])}

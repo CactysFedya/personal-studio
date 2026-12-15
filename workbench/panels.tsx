@@ -132,7 +132,17 @@ export function Navigation() {
           {["tasks", "calendar", "notes", "ideas", "reminders"].map((id) => (
             <button key={id} className="branch" onClick={() => s.add(id)}>
               <Plus />{" "}
-              {s.page(id)?.singular?.replace(/^./, (x) => x.toUpperCase())}
+              {
+                (
+                  {
+                    tasks: "Задача",
+                    calendar: "Событие",
+                    notes: "Заметка",
+                    ideas: "Идея",
+                    reminders: "Напоминание",
+                  } as Record<string, string>
+                )[id]
+              }
             </button>
           ))}
         </Section>
@@ -287,20 +297,6 @@ export function Bottom() {
             );
   return (
     <>
-      <div
-        className="drag"
-        onPointerDown={(e) => {
-          e.preventDefault();
-          document.onpointermove = (p) =>
-            s.D(
-              Math.min(
-                innerHeight * 0.55,
-                Math.max(120, innerHeight - p.clientY - 24),
-              ),
-            );
-          document.onpointerup = () => (document.onpointermove = null);
-        }}
-      />
       <div className="bar">
         <Tabs
           values={[

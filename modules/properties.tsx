@@ -65,14 +65,44 @@ export function Fields({ r }: { r: R }) {
   return (
     <>
       {r.type === "people" && (
-        <Meta
-          r={r}
-          fields={{
-            role: "Роли через запятую",
-            contact: "Контакты",
-            extra: "Пользовательские поля",
-          }}
-        />
+        <>
+          <Meta
+            r={r}
+            fields={{
+              role: "Роли через запятую",
+              contact: "Контакты",
+              ...(r.meta?.extra ? { extra: "Дополнительно" } : {}),
+            }}
+          />
+          {Object.keys(r.meta || {})
+            .filter((k) => k.startsWith("custom:"))
+            .map((k) => (
+              <div key={k} className="bar">
+                <Meta r={r} fields={{ [k]: k.slice(7) }} />
+                <Button
+                  onClick={() => {
+                    if (!confirm("Удалить поле «" + k.slice(7) + "»?")) return;
+                    const meta = { ...r.meta };
+                    delete meta[k];
+                    s.update(r, { meta });
+                  }}
+                >
+                  Убрать
+                </Button>
+              </div>
+            ))}
+          <Button
+            onClick={() => {
+              const label = prompt("Название поля")?.trim();
+              if (!label) return;
+              const key = "custom:" + label;
+              if (r.meta && key in r.meta) return alert("Поле уже существует");
+              s.update(r, { meta: { ...r.meta, [key]: "" } });
+            }}
+          >
+            Добавить поле
+          </Button>
+        </>
       )}
       {["notes", "documents"].includes(r.type) && (
         <Meta r={r} fields={{ folder: "Папка" }} />

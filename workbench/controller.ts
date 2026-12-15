@@ -34,6 +34,14 @@ export function controller() {
     [right, B] = saved("right", 0),
     [bottom, D] = saved("bottom", 0),
     [hidden, hide] = saved<string[]>("hidden", []);
+  useEffect(() => {
+    if (localStorage.getItem("moduleVersion") !== "3") {
+      reorder((prev) =>
+        Array.from(new Set([...prev, "ideas", "documents", "mail", "repos"])),
+      );
+      localStorage.setItem("moduleVersion", "3");
+    }
+  }, []);
   const [filters, setFilters] = saved<Record<string, string>>("filters", {}),
     [selected, select] = saved<Record<string, string>>("selection", {}),
     [peek, preview] = useState(""),
@@ -256,7 +264,10 @@ export function controller() {
     "Сменить тему": () => theme(!light),
     "Разделить редактор": split,
     Проводник: () => L(left ? 0 : 240),
-    Свойства: () => B(right ? 0 : 280),
+    Свойства: () => {
+      chat(false);
+      B(assistant ? right || 280 : right ? 0 : 280);
+    },
     Уведомления: () => D(bottom ? 0 : 155),
   };
   commands["Сохранить раскладку"] = () => {

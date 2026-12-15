@@ -6,13 +6,13 @@ const fmt = (
   date: string,
   options: Intl.DateTimeFormatOptions = { day: "numeric", month: "long" },
 ) => new Date(date + "T12:00").toLocaleDateString("ru", options);
-function Icon({ id }: { id: string }) {
+export function Icon({ id }: { id: string }) {
   const s = useStudio(),
     r = s.get(id),
     I = s.page(r?.type || id)?.icon || FileText;
   return <I style={{ color: r?.type === "projects" ? r.color : undefined }} />;
 }
-function popup(
+export function popup(
   e: React.MouseEvent,
   id: string,
   s: ReturnType<typeof useStudio>,
