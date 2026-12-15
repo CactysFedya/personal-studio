@@ -6,10 +6,11 @@ from contextlib import closing, asynccontextmanager
 from datetime import datetime, timezone
 from threading import RLock
 from dataclasses import dataclass
-from fastapi import Request, HTTPException
+from fastapi import Request, HTTPException, Query
 from .provider import GitHub, CATEGORIES, DEFAULT, ProviderError, slug
 from .scheduler import AutoSync
 from .jobs import JobQueue
+from .cache_read import read_page
 
 
 def now():
@@ -168,6 +169,20 @@ def mount(app, connect):
     @app.get("/api/git/jobs")
     def job_status():
         return {"jobs": jobs.snapshot()}
+
+    @app.get("/api/git/rows")
+    def cache_rows(
+        repo: str = Query(min_length=1, max_length=128),
+        kind: str = Query(min_length=1, max_length=32),
+        limit: int = Query(default=100, ge=1, le=200),
+        after: str | None = Query(default=None, max_length=2048),
+        q: str = Query(default="", max_length=300),
+        state: str = Query(default="", max_length=32),
+    ):
+        if kind not in (*CATEGORIES, "document", "detail"):
+            raise HTTPException(422, "Unknown cache category")
+        with closing(connect()) as db:
+            return read_page(db, repo, kind, limit, after, q, state)
 
     @app.get("/api/git/view")
     def view():

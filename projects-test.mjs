@@ -12,6 +12,8 @@ const browser = await chromium.launch({
   executablePath: process.env.CHROME || "/usr/bin/chromium",
 });
 const p = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+const cacheReads = [];
+p.on("request", (req) => { if (req.url().includes("/api/git/rows?")) cacheReads.push(new URL(req.url())); });
 const url = "http://127.0.0.1:4386",
   errors = [];
 mkdirSync("screens", { recursive: true });
@@ -137,6 +139,9 @@ try {
     ["CI/CD", "ci"],
   ]) {
     await press(label);
+    const kind = { Issues: "issues", "Pull Requests": "pulls", "Ветки": "branches", "Коммиты": "commits", "CI/CD": "runs" }[label];
+    await p.waitForFunction(() => !document.body.innerText.includes("Чтение локального кеша…"));
+    assert.ok(cacheReads.some((request) => request.searchParams.get("kind") === kind && request.searchParams.get("limit") === "100"), "Expected paged cache request: " + kind);
     await shot(name);
   }
   await nav("Настройки");

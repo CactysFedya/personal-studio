@@ -355,6 +355,42 @@ class Tests(unittest.TestCase):
         self.assertEqual(self.post("sync", categories=["invalid"]).status_code, 400)
         self.assertEqual(self.api.get("/api/git/jobs").json()["jobs"][0]["status"], "failed")
 
+
+    def test_cache_pages_use_keyset_filter_and_limits(self):
+        import json
+        self.login()
+        with backend.connect() as db:
+            db.executemany("INSERT INTO git_cache VALUES(?,?,?,?,?)", [
+                ("42", "issues", str(i).zfill(4), json.dumps({
+                    "id": str(i).zfill(4), "title": "Проверка" if i % 2 == 0 else "Other",
+                    "state": "open" if i % 2 == 0 else "closed",
+                }), i == 2) for i in range(250)
+            ])
+            db.execute("INSERT INTO git_cache VALUES(?,?,?,?,0)",
+                       ("43", "issues", "0000", '{"id":"0000","title":"Other repo"}'))
+            db.execute("INSERT INTO git_cache VALUES(?,?,?,?,0)",
+                       ("42", "pulls", "0000", '{"id":"0000","title":"PR"}'))
+        url = "/api/git/rows"
+        params = dict(repo="42", kind="issues", limit=100)
+        first = self.api.get(url, params=params).json()
+        self.assertEqual(len(first["rows"]), 100)
+        self.assertEqual(first["next"], "0099")
+        second = self.api.get(url, params=dict(params, after=first["next"])).json()
+        third = self.api.get(url, params=dict(params, after=second["next"])).json()
+        rows = first["rows"] + second["rows"] + third["rows"]
+        self.assertEqual([x["id"] for x in rows], [str(i).zfill(4) for i in range(250)])
+        self.assertTrue(all(x["repo"] == "42" and x["kind"] == "issues" for x in rows))
+        self.assertTrue(rows[2]["stale"])
+        self.assertEqual(len(third["rows"]), 50)
+        self.assertIsNone(third["next"])
+        filtered = self.api.get(url, params=dict(params, q="ПРОВЕРКА", state="open", limit=2)).json()
+        self.assertEqual([x["id"] for x in filtered["rows"]], ["0000", "0002"])
+        self.assertEqual(filtered["next"], "0002")
+        self.assertEqual(self.api.get(url, params=dict(params, q="ПРОВЕРКА", state="closed")).json(), {"rows": [], "next": None})
+        for invalid in [dict(params, limit=0), dict(params, limit=201), dict(params, kind="bad")]:
+            self.assertEqual(self.api.get(url, params=invalid).status_code, 422)
+        self.assertEqual(self.api.get(url, params=dict(params, after="9999")).json(), {"rows": [], "next": None})
+
     def test_migration(self):
         with sqlite3.connect(backend.database) as db:
             db.executescript(

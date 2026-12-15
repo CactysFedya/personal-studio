@@ -6,6 +6,7 @@ import { kinds, rowId, type Row, type Repo } from "../store";
 import { External } from "./shared";
 import { Participants } from "./participants";
 import { Sync } from "./sync";
+import { useCachePage } from "../cache-page";
 
 function RowView({ x }: { x: Row }) {
   const s = useStudio(),
@@ -114,6 +115,39 @@ function RowView({ x }: { x: Row }) {
     </div>
   );
 }
+function TechnicalSection({ repo: r, kind, q, state, revision }: {
+  repo: Repo; kind: string; q: string; state: string; revision: string;
+}) {
+  const result = useCachePage(r.id, kind, q, state, revision);
+  const rows = result.page?.rows ?? [];
+  return (
+    <section>
+      <h3>{r.full_name} · {result.loading || result.error ? "—" : rows.length}</h3>
+      {r.error && <p className="error">{r.error} · показан кеш</p>}
+      {result.loading ? <p>Чтение локального кеша…</p> : result.error ? (
+        <p className="error">{result.error}</p>
+      ) : rows.length ? (
+        kind === "members" ? <Participants rows={rows} /> : rows.map((x) =>
+          kind === "readme"
+            ? <MarkdownView key={x.id} text={x.body || ""} base={x.url} />
+            : <RowView key={x.id} x={x} />
+        )
+      ) : (
+        <p>{r.settings.categories?.includes(kind)
+          ? "Нет данных в выборке" : "Раздел не выбран для синхронизации"}</p>
+      )}
+      {(result.number > 1 || result.page?.next != null) && (
+        <div className="bar">
+          <button disabled={result.loading || result.number === 1} onClick={result.previous}>Назад</button>
+          <small>Страница {result.number} · {rows.length} записей</small>
+          <button disabled={result.loading || result.page?.next == null} onClick={result.next}>Далее</button>
+        </div>
+      )}
+      <Sync key={JSON.stringify(r.settings)} repo={r} />
+    </section>
+  );
+}
+
 export function Technical({ repos, scope }: { repos: Repo[]; scope: string }) {
   const s = useStudio(),
     [tab, T] = saved("gitTab:" + scope, "Issues"),
@@ -161,41 +195,13 @@ export function Technical({ repos, scope }: { repos: Repo[]; scope: string }) {
       </div>
       {repos
         .filter((r) => !filter || r.id === filter)
-        .map((r) => {
-          const rows = s.git.rows.filter(
-            (x) =>
-              x.repo === r.id &&
-              x.kind === kind &&
-              (!state || x.state === state) &&
-              JSON.stringify(x).toLowerCase().includes(q.toLowerCase()),
-          );
-          return (
-            <section key={r.id}>
-              <h3>
-                {r.full_name} · {rows.length}
-              </h3>
-              {r.error && <p className="error">{r.error} · показан кеш</p>}
-              {kind === "members" ? (
-                <Participants rows={rows} />
-              ) : rows.length ? (
-                rows.map((x) =>
-                  kind === "readme" ? (
-                    <MarkdownView key={x.id} text={x.body || ""} base={x.url} />
-                  ) : (
-                    <RowView key={x.id} x={x} />
-                  ),
-                )
-              ) : (
-                <p>
-                  {r.settings.categories?.includes(kind || "")
-                    ? "Нет данных в выборке"
-                    : "Раздел не выбран для синхронизации"}
-                </p>
-              )}
-              <Sync key={JSON.stringify(r.settings)} repo={r} />
-            </section>
-          );
-        })}
+        .map((r) => kind && (
+          <TechnicalSection
+            key={JSON.stringify([r.id, kind, q, state, s.git.events[0]?.stamp])}
+            repo={r} kind={kind} q={q.slice(0, 300)} state={state}
+            revision={s.git.events[0]?.stamp || ""}
+          />
+        ))}
     </div>
   );
 }
