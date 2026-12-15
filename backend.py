@@ -1,6 +1,7 @@
 """Single-owner snapshot API. Serve only on loopback."""
 import logging
 from git_service.schema import migrate
+from git_service.service import mount
 from local_mail import router as mail_router
 import sqlite3
 from contextlib import closing
@@ -148,4 +149,5 @@ def latest() -> Bundle:
 
 
 app.include_router(mail_router)
+mount(app, connect)
 app.mount("/", StaticFiles(directory=Path(__file__).parent / "dist", html=True))

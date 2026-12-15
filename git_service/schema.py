@@ -1,4 +1,5 @@
 """Additive migration. Called inside an immediate transaction on an old database."""
+
 DDL = [
     "CREATE INDEX IF NOT EXISTS by_kind ON records(kind)",
     "CREATE INDEX IF NOT EXISTS by_folder ON records(json_extract(payload,'$.folder'))",
