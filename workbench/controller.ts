@@ -5,6 +5,7 @@ import type { DockviewApi } from "dockview-react";
 import { modules, pages, item, day, type RecordItem as R } from "../model";
 import { useRecords } from "../storage";
 import { advance } from "../modules/dates";
+import { prepareTask, insertRecord, validateUpdate, applyRecordUpdate, removeRecord } from "../domain/commands";
 const read = <T>(key: string, fallback: T): T =>
   JSON.parse(localStorage.getItem(key) ?? "null") ?? fallback;
 export function saved<T>(key: string, initial: T) {
@@ -176,10 +177,10 @@ export function controller() {
     );
   }
   function createTask(r: R, expand = false) {
-    const name = r.title.trim();
-    if (!name || r.type !== "tasks") return;
-    const record = { ...r, title: name };
-    setData((d) => (d.some((x) => x.id === record.id) ? d : [record, ...d]));
+    const record = prepareTask(r);
+    if (!record) return;
+    const name = record.title;
+    setData((d) => insertRecord(d, record));
     draft(null);
     notify("Создание • " + name);
     if (expand) {
@@ -209,78 +210,30 @@ export function controller() {
       draft(r);
       return;
     }
-    setData((d) => [r, ...d]);
+    setData((d) => insertRecord(d, r));
     if (type !== "notes") inspect(r.id, r.id);
     open(r.id, false, r.title || "Без названия");
     notify("Создание • " + title(type));
   }
   function update(r: R, changes: Partial<R>) {
-    if (
-      r.type === "tasks" &&
-      changes.title !== undefined &&
-      !changes.title.trim()
-    )
-      return;
-    if (
-      r.id.startsWith("github:") &&
-      ["title", "body", "done", "status", "repeat"].some((k) => k in changes)
-    )
-      return alert("Поля GitHub доступны только для чтения");
+    const error = validateUpdate(r, changes, data);
+    if (error === "empty-title") return;
+    if (error) {
+      const messages = {
+        "external-readonly": "Поля GitHub доступны только для чтения",
+        "cyclic-link": "Циклическая связь",
+        "unfinished-dependency": "Сначала завершите зависимую задачу",
+      };
+      return alert(messages[error]);
+    }
     if (peek === r.id) preview("");
-    if (changes.parent || changes.depends) {
-      const key = changes.parent ? "parent" : "depends";
-      let current = changes[key];
-      const seen = new Set([r.id]);
-      while (current) {
-        if (seen.has(current)) {
-          alert("Циклическая связь");
-          return;
-        }
-        seen.add(current);
-        current = get(current)?.[key];
-      }
-    }
-    if (changes.done && r.depends && get(r.depends)?.done === false) {
-      alert("Сначала завершите зависимую задачу");
-      return;
-    }
-    if (changes.done !== undefined && !changes.status)
-      changes.status = changes.done ? "Готово" : "В очереди";
-    const entry =
-      new Date().toLocaleString("ru") + " · " + Object.keys(changes).join(", ");
-    setData((d) => {
-      if (r.id.startsWith("github:") && !d.some((x) => x.id === r.id))
-        d = [...d, { ...item(r.type, ""), id: r.id, date: "" }];
-      const next = d.map((e) =>
-        e.id === r.id
-          ? {
-              ...e,
-              ...changes,
-              meta: {
-                ...(changes.meta || e.meta),
-                modified: new Date().toISOString(),
-              },
-              demo: false,
-              history: [
-                entry,
-                ...(e.history || []).filter((x) => x !== entry),
-              ].slice(0, 40),
-            }
-          : e,
-      );
-      if (changes.done && !r.done && r.repeat && r.date && r.type === "tasks")
-        next.unshift({
-          ...r,
-          id: crypto.randomUUID(),
-          date: advance(r.date, r.repeat),
-          alarm: r.alarm
-            ? advance(r.alarm.slice(0, 10), r.repeat) + r.alarm.slice(10)
-            : "",
-          status: "В очереди",
-          demo: false,
-        });
-      return next;
-    });
+    const context = {
+      now: new Date(),
+      nextId: () => crypto.randomUUID(),
+      advance,
+      externalRecord: (type: string) => item(type, ""),
+    };
+    setData((d) => applyRecordUpdate(d, r, changes, context));
     if (changes.title !== undefined)
       ref.current
         ?.getPanel(r.id)
@@ -305,22 +258,7 @@ export function controller() {
     )
       return;
     ref.current?.getPanel(id)?.api.close();
-    setData((d) =>
-      d
-        .filter((r) => r.id !== id)
-        .map((r) => ({
-          ...r,
-          ...(r.folder === id ? { folder: rec?.folder || "" } : {}),
-          ...(r.links?.includes(id)
-            ? { links: r.links.filter((x) => x !== id) }
-            : {}),
-          ...Object.fromEntries(
-            ["project", "parent", "depends", "person", "link"]
-              .filter((k) => r[k as keyof R] === id)
-              .map((k) => [k, ""]),
-          ),
-        })),
-    );
+    setData((d) => removeRecord(d, id));
     notify("Удалено • " + title(id));
   }
   function palette(mode: string) {
