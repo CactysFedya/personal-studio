@@ -1,5 +1,6 @@
 """Single-owner snapshot API. Serve only on loopback."""
 import logging
+from local_mail import router as mail_router
 import sqlite3
 from contextlib import closing
 from pathlib import Path
@@ -124,4 +125,5 @@ def latest() -> Bundle:
         return codec.validate_json(row[0])
 
 
+app.include_router(mail_router)
 app.mount("/", StaticFiles(directory=Path(__file__).parent / "dist", html=True))
