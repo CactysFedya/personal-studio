@@ -338,6 +338,23 @@ class Tests(unittest.TestCase):
         self.assertIsNone(scheduler.thread)
         self.assertFalse(scheduler.providers)
 
+    def test_job_status_reports_manual_and_auto_results(self):
+        import time
+        self.login()
+        self.assertEqual(self.post(auto=True, minutes=1, categories=["issues"]).status_code, 200)
+        jobs = self.api.get("/api/git/jobs").json()["jobs"]
+        self.assertEqual(jobs[0]["status"], "completed")
+        self.assertEqual(jobs[0]["source"], "manual")
+        self.assertNotIn("synthetic-only", str(jobs))
+        self.scheduler.clock = lambda: time.time() + 120
+        self.mock.errors = {"/repositories/42": 404}
+        self.assertTrue(self.scheduler.tick())
+        job = self.api.get("/api/git/jobs").json()["jobs"][0]
+        self.assertEqual((job["source"], job["status"], job["repo"]), ("auto", "failed", "42"))
+        self.assertTrue(job["finished"])
+        self.assertEqual(self.post("sync", categories=["invalid"]).status_code, 400)
+        self.assertEqual(self.api.get("/api/git/jobs").json()["jobs"][0]["status"], "failed")
+
     def test_migration(self):
         with sqlite3.connect(backend.database) as db:
             db.executescript(

@@ -110,6 +110,16 @@ export type Row = {
 export const repoId = (id: string) => "github:repo:" + id;
 export const rowId = (x: Row) => ["github", x.kind, x.repo, x.id].join(":");
 export const identity = (u: User) => "github:user:" + u.id;
+export type GitJob = {
+  id: number;
+  action: string;
+  repo: string;
+  source: "manual" | "auto";
+  status: "queued" | "running" | "completed" | "failed";
+  queued: string;
+  started: string | null;
+  finished: string | null;
+};
 type View = {
   accounts: (User & { connected: boolean; refreshed: string })[];
   repos: Repo[];
@@ -191,7 +201,25 @@ export function useGit(local: R[], notify: (m: string) => void) {
     [busy, B] = useState(0),
     [message, M] = useState(""),
     [online, O] = useState(false);
+  const [jobs, setJobs] = useState<GitJob[]>([]);
+  const [jobsOnline, setJobsOnline] = useState(false);
+  const jobVersion = useRef(0);
   const pending = useRef(new Set<string>());
+  async function refreshJobs() {
+    const version = ++jobVersion.current;
+    try {
+      const res = await requestAPI("/api/git/jobs", { cache: "no-store" });
+      if (!res.ok) throw Error();
+      const value = await res.json();
+      if (!Array.isArray(value.jobs)) throw Error();
+      if (version === jobVersion.current) {
+        setJobs(value.jobs);
+        setJobsOnline(true);
+      }
+    } catch {
+      if (version === jobVersion.current) setJobsOnline(false);
+    }
+  }
   const refreshVersion = useRef(0);
   async function refresh() {
     const version = ++refreshVersion.current;
@@ -212,7 +240,12 @@ export function useGit(local: R[], notify: (m: string) => void) {
     void refresh();
     // Poll local cache only. The backend owns all automatic GitHub requests.
     const timer = setInterval(() => void refresh(), 15000);
-    return () => { clearInterval(timer); refreshVersion.current++; };
+    void refreshJobs();
+    const jobTimer = setInterval(() => void refreshJobs(), 2000);
+    return () => {
+      clearInterval(timer); clearInterval(jobTimer);
+      refreshVersion.current++; jobVersion.current++;
+    };
   }, []);
   async function call(action: string, args: object) {
     const key = action === "sync" ? JSON.stringify(args) : "";
@@ -242,6 +275,7 @@ export function useGit(local: R[], notify: (m: string) => void) {
     } finally {
       pending.current.delete(key);
       B((n) => n - 1);
+      void refreshJobs();
     }
   }
   function sync(id: string, categories?: string[], auto?: boolean) {
@@ -249,5 +283,5 @@ export function useGit(local: R[], notify: (m: string) => void) {
     return call("sync", { repo, categories, auto });
   }
   const data = useMemo(() => project(local, view), [local, view]);
-  return { ...view, data, busy, message, online, call, sync };
+  return { ...view, data, busy, message, online, call, sync, jobs, jobsOnline };
 }

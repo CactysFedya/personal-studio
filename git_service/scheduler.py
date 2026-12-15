@@ -17,7 +17,8 @@ def timestamp(value):
 
 
 class AutoSync:
-    def __init__(self, connect, providers, lock, sync, event, clock=time.time, interval=15):
+    def __init__(self, connect, providers, lock, sync, event, clock=time.time, interval=15, jobs=None):
+        self.jobs = jobs
         self.connect = connect
         self.providers = providers
         self.lock = lock
@@ -38,10 +39,11 @@ class AutoSync:
         if not self.lock.acquire(blocking=False):
             return False
         try:
-            if not self.providers or self.stop_event.is_set():
+            if (not self.providers or self.stop_event.is_set()
+                    or (self.jobs and self.jobs.has_manual_work())):
                 return False
             now = self.clock()
-            with closing(self.connect()) as db, db:
+            with closing(self.connect()) as db:
                 access = {}
                 for aid, rid in db.execute("SELECT account,repo FROM git_access ORDER BY account"):
                     client = self.providers.get(aid)
@@ -59,18 +61,23 @@ class AutoSync:
                 if not due:
                     return False
                 _, rid = min(due)
-                self.attempted_now(rid)
-                try:
-                    self.sync(db, access[rid], rid, {})
-                except Exception:
-                    # Roll back any partial cache update; never expose tokens or
-                    # raw exception payloads through the journal.
-                    db.rollback()
-                    db.execute("UPDATE git_repos SET error=? WHERE id=?",
-                               ("Ошибка автоматической синхронизации", rid))
-                    self.event(db, rid, "Ошибка автоматической синхронизации")
-                finally:
+                # The queue tracks the automatic pass until its transaction commits.
+                from contextlib import nullcontext
+                from .jobs import Outcome
+                tracked = self.jobs.automatic(rid) if self.jobs else nullcontext(Outcome())
+                with tracked as outcome, db:
                     self.attempted_now(rid)
+                    try:
+                        result = self.sync(db, access[rid], rid, {})
+                        outcome.failed = result.failed
+                    except Exception:
+                        db.rollback()
+                        outcome.failed = True
+                        db.execute("UPDATE git_repos SET error=? WHERE id=?",
+                                   ("Ошибка автоматической синхронизации", rid))
+                        self.event(db, rid, "Ошибка автоматической синхронизации")
+                    finally:
+                        self.attempted_now(rid)
                 return True
         finally:
             self.lock.release()

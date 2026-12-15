@@ -5,9 +5,11 @@ import asyncio
 from contextlib import closing, asynccontextmanager
 from datetime import datetime, timezone
 from threading import RLock
+from dataclasses import dataclass
 from fastapi import Request, HTTPException
 from .provider import GitHub, CATEGORIES, DEFAULT, ProviderError, slug
 from .scheduler import AutoSync
+from .jobs import JobQueue
 
 
 def now():
@@ -33,6 +35,12 @@ def register(db, aid, repo):
     db.execute("INSERT OR IGNORE INTO git_access VALUES(?,?)", (aid, repo["id"]))
 
 
+@dataclass(frozen=True)
+class SyncResult:
+    message: str
+    failed: bool = False
+
+
 def sync(db, client, rid, args):
     raw = db.execute("SELECT settings FROM git_repos WHERE id=?", (rid,)).fetchone()
     if not raw:
@@ -56,7 +64,7 @@ def sync(db, client, rid, args):
         db.execute(
             "UPDATE git_repos SET settings=? WHERE id=?", (json.dumps(settings), rid)
         )
-        return "Настройки сохранены"
+        return SyncResult("Настройки сохранены")
     results = {}
     errors = []
     repo = None
@@ -120,7 +128,7 @@ def sync(db, client, rid, args):
         ).fetchone()[0]
         if previous and not error:
             event(db, rid, f"Изменений · {changed}")
-            return f"Изменений · {changed}"
+            return SyncResult(f"Изменений · {changed}")
     db.execute(
         "UPDATE git_repos SET settings=?,updated=coalesce(?,updated),error=? WHERE id=?",
         (
@@ -132,13 +140,14 @@ def sync(db, client, rid, args):
     )
     message = f"Изменений · {changed}" + (" · " + error if error else "")
     event(db, rid, message)
-    return message
+    return SyncResult(message, bool(errors))
 
 
 def mount(app, connect):
     providers = {}
     lock = RLock()
-    scheduler = AutoSync(connect, providers, lock, sync, event)
+    jobs = JobQueue(lock)
+    scheduler = AutoSync(connect, providers, lock, sync, event, jobs=jobs)
     previous_lifespan = app.router.lifespan_context
 
     @asynccontextmanager
@@ -155,6 +164,10 @@ def mount(app, connect):
                     providers.clear()
 
     app.router.lifespan_context = lifespan
+
+    @app.get("/api/git/jobs")
+    def job_status():
+        return {"jobs": jobs.snapshot()}
 
     @app.get("/api/git/view")
     def view():
@@ -208,9 +221,15 @@ def mount(app, connect):
             origin and origin != str(request.base_url).rstrip("/") and not native
         ):
             raise HTTPException(403)
-        with lock, closing(connect()) as db, db:
+        # Only known action names and a numeric repository id enter the journal.
+        if action not in ("pause", "clear", "connect", "disconnect", "sync", "refresh", "register"):
+            raise HTTPException(404)
+        rid = args.get("repo", "")
+        if not isinstance(rid, str):
+            raise HTTPException(400, "Проверьте данные API")
+        job_repo = rid if rid.isascii() and rid.isdigit() and len(rid) <= 32 else ""
+        with jobs.manual(action, job_repo) as outcome, closing(connect()) as db, db:
             aid = args.get("account", "")
-            rid = args.get("repo", "")
             client = None
             try:
                 if action in ("pause", "clear"):
@@ -290,7 +309,9 @@ def mount(app, connect):
                     return {"repo": repo, "message": repo["full_name"]}
                 if action == "sync":
                     try:
-                        return {"message": sync(db, client, rid, args)}
+                        result = sync(db, client, rid, args)
+                        outcome.failed = result.failed
+                        return {"message": result.message}
                     finally:
                         if not (args.get("pull") or args.get("path") or args.get("saveOnly")):
                             scheduler.attempted_now(rid)
