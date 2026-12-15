@@ -1,4 +1,4 @@
-# Personal Studio 0.4 · Nodrix Workbench
+# Personal Studio 0.5 · Projects & Git Integration
 
 Локальный планировщик с вкладками Dockview. После npm ci и npm run build сборка для браузера находится в dist. Установочного пакета Tauri пока нет.
 
@@ -11,6 +11,14 @@ Personal Studio объединяет задачи, календарь, конт�
 ![Мой день в Nodrix Light](docs/images/home.png)
 
 [Календарь в Nodrix Dark](docs/images/calendar.png) · [Разделение редактора](docs/images/split.png)
+
+## Проекты и GitHub
+
+[Дерево](docs/PROJECT_FOLDERS.md) · [Проект](docs/PROJECTS.md) · [Репозитории](docs/REPOSITORIES.md) · [Подключить GitHub](docs/GITHUB_INTEGRATION.md) · [Синхронизация](docs/SYNCHRONIZATION.md)
+
+![Обзор проекта на имитаторе GitHub](docs/images/v05-overview.png)
+
+Откройте настройки GitHub и введите fine-grained PAT только в локальном приложении. После остановки API авторизация потребуется снова. Синхронизация работает только на чтение. Встроенный снимок не включает кеш репозиториев. Для полной копии сохраните файл studio.sqlite3 при остановленном API.
 
 ## Архитектурные уровни
 
@@ -53,7 +61,7 @@ py -3.12 -m venv .venv
 
 Откройте http://127.0.0.1:8000. При работе с данными дождитесь надписи SQLite внизу. Остановите сервер клавишами Ctrl+C. Не публикуйте его в сети.
 
-## Обновление с 0.3 на Mac
+## Обновление с 0.4 на Mac
 
 Остановите сервер сочетанием Ctrl+C. В Terminal откройте прежний каталог проекта. При локальных изменениях сохраните их до перехода на другую ветку. Команды рассчитаны на существующее окружение .venv и Node.js 24 через Homebrew.
 
@@ -62,7 +70,7 @@ cd ~/Developer/personal-studio
 git status --short
 if [ -f studio.sqlite3 ]; then cp -p studio.sqlite3 "studio-$(date +%Y%m%d-%H%M%S).sqlite3"; fi
 git fetch origin
-git switch feature/nodrix-workbench-v04
+git switch feature/projects-git-integration-v05
 git pull --ff-only
 export PATH="$(brew --prefix node@24)/bin:$PATH"
 npm ci && npm run build
@@ -71,13 +79,13 @@ python -m pip install -r requirements.txt
 python -m uvicorn backend:app --host 127.0.0.1 --port 8000
 ```
 
-Дождитесь успешной сборки и запуска. Используйте тот же адрес http://127.0.0.1:8000 и прежний профиль браузера. Cmd+Shift+R обновит ресурсы без удаления данных. Для возврата к 0.3 используйте сохранённую копию. Схема SQLite остаётся версии 2. Снимки не включают настройки браузера.
+Дождитесь успешной сборки и запуска. Используйте тот же адрес http://127.0.0.1:8000 и прежний профиль браузера. Cmd+Shift+R обновит ресурсы без удаления данных. При первом запуске SQLite обновится с версии 2 до 3. Для возврата к 0.4 используйте сохранённую копию в отдельном каталоге и профиле. Снимки не включают настройки браузера.
 
 [Аудит Nodrix](docs/NODRIX_AUDIT.md) · [Graphite](docs/images/graphite.png) · [Старт](docs/images/welcome.png) · [Новая задача](docs/images/compact-task.png)
 
 ## Обновление с 0.2
 
-Остановите сервер и скопируйте studio.sqlite3. Используйте тот же профиль и адрес. Перед запуском обновите зависимости и пересоберите dist. Схема SQLite остаётся прежней. Возвращаясь к старой версии, используйте отдельную копию базы.
+Остановите сервер и скопируйте studio.sqlite3. Используйте тот же профиль и адрес. Перед запуском обновите зависимости и пересоберите dist. Будет выполнена миграция до схемы 3. Возвращаясь к старой версии, используйте отдельную копию базы.
 
 [Аудит](docs/UI_UX_AUDIT.md) · [Новая оболочка](docs/WORKBENCH_ARCHITECTURE.md) · [Навигация](docs/NAVIGATION_MODEL.md) · [Сценарии](docs/USER_FLOWS.md) · [Inspector открыт](docs/images/inspector.png) · [Inspector скрыт](docs/images/without-inspector.png)
 

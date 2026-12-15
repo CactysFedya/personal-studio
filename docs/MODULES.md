@@ -21,3 +21,7 @@
 | UI Kit — проверить тему | Служебная панель | Образцы и состояния | Нет | Через общие настройки | Не зависит от данных |
 
 Обработка ошибок хранения общая для всех модулей. Проверьте статус внизу окна. При конфликте ревизии экспортируйте локальный JSON до перезагрузки. Снимки не содержат локальную раскладку. Ограничения размеров и правила связей приведены в [модели](DATA_MODEL.md).
+
+## Версия 0.5
+
+workbench/registry.tsx связывает проекты и папки с projects/tree.tsx, projects/workspace.tsx, а репозитории с integrations/views.tsx. Planner принимает scope проекта. Markdown переиспользуется в заметках. useGit из integrations/store.ts читает GET /api/git/view и вызывает POST /api/git/{connect,refresh,register,sync,pause,clear,disconnect}. Код провайдера отделён от SQLite. См. [подключение](GITHUB_INTEGRATION.md), [очередь](SYNCHRONIZATION.md), [границы GitLab](GITLAB_INTEGRATION.md).
