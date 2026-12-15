@@ -43,7 +43,7 @@ export async function hydrate() {
     console.warn(error);
   }
 }
-export function useRecords() {
+export function useRecords(demoEnabled: boolean) {
   const [data, set] = useState<RecordItem[]>(() =>
     localStorage.items
       ? JSON.parse(localStorage.items)
@@ -57,13 +57,13 @@ export function useRecords() {
   const [status, report] = useState(revision < 0 ? "Локально" : "SQLite");
   useEffect(() => {
     const json = JSON.stringify(data);
-    const demo = localStorage.demo || "true";
+    const demo = JSON.stringify(demoEnabled);
     try {
       localStorage.items = json;
       if (
         initial === json &&
         !localStorage.pending &&
-        localStorage.demo === initialDemo
+        demo === initialDemo
       )
         return;
       localStorage.pending = "1";
@@ -106,7 +106,7 @@ export function useRecords() {
       });
     }, 200);
     return () => clearTimeout(timer);
-  }, [data]);
+  }, [data, demoEnabled]);
   return [data, set, status, dirty] as const;
 }
 export async function requestAPI(path: string, options: RequestInit = {}) {

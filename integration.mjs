@@ -94,10 +94,14 @@ try {
   const state = await read();
   assert.equal(state.items.length, 1);
   assert.equal(state.items[0].title, "Личная запись");
+  assert.equal(state.demo, false, "Removing demo records must persist the matching demo flag");
+  assert.equal(await p.evaluate(() => localStorage.getItem("pending")), null);
+  assert.ok(workspacePatches.some((change) => !change.demo && change.deletes.length > 0));
   await p.getByText("Восстановить последнюю копию").click();
   await p.waitForTimeout(850);
   await sync();
   assert.ok((await read()).items.length > 1);
+  assert.equal((await read()).demo, true, "Restoring the backup restores the demo flag");
   await p.locator("nav").getByTitle("Календарь").click();
   await p.getByTitle("Действия календаря").click();
   const [file] = await Promise.all([

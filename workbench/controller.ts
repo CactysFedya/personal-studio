@@ -35,10 +35,10 @@ export function controller() {
     ]);
   const pref = (name: string, value: string) =>
     setPrefs((old) => ({ ...old, [name]: value }));
-  const [local, setData, status, dirty] = useRecords(),
+  const [demo, setDemo] = saved("demo", true),
+    [local, setData, status, dirty] = useRecords(demo),
     git = useGit(local, notify),
     data = git.data,
-    [demo, setDemo] = saved("demo", true),
     [mode, setMode] = saved("theme", read("light", true) ? "light" : "dark"),
     [customTheme, setCustom] = saved<Record<string, string>>("tokens", {}),
     [system, S] = useState(matchMedia("(prefers-color-scheme: light)").matches),
