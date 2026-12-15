@@ -1,181 +1,39 @@
 import { useGit } from "../integrations/store";
 import { useConversation } from "../modules/assistant";
-import { createContext, useState, useRef, useEffect, useContext } from "react";
-import type { DockviewApi } from "dockview-react";
-import { modules, pages, item, day, type RecordItem as R } from "../model";
+import { createContext, useState, useContext } from "react";
+import { modules, item, type RecordItem as R } from "../model";
 import { useRecords } from "../storage";
 import { advance } from "../modules/dates";
 import { prepareTask, insertRecord, validateUpdate, applyRecordUpdate, removeRecord } from "../domain/commands";
-const read = <T>(key: string, fallback: T): T =>
-  JSON.parse(localStorage.getItem(key) ?? "null") ?? fallback;
-export function saved<T>(key: string, initial: T) {
-  const [v, set] = useState(() => read(key, initial));
-  useEffect(() => {
-    try {
-      localStorage.setItem(key, JSON.stringify(v));
-    } catch {
-      alert("Ошибка сохранения " + key);
-    }
-  }, [v]);
-  return [v, set] as const;
-}
+import { usePreferences } from "./preferences";
+import { useNotifications } from "./notifications";
+import { useNavigation } from "./navigation";
+import { useShortcuts } from "./shortcuts";
+export { saved } from "./preferences-storage";
+
 export const Store = createContext<ReturnType<typeof controller>>(null!);
 export const useStudio = () => useContext(Store);
+
 export function controller() {
   const conversation = useConversation();
   const [projectDraft, composeProject] = useState<R | null>(null);
-  const [pending, draft] = useState<R | null>(null),
-    [recent, visit] = saved<string[]>("recent", []),
-    [prefs, setPrefs] = saved<Record<string, string>>("preferences", {}),
-    [widgets, setWidgets] = saved<string[]>("daySections", [
-      "tasks",
-      "calendar",
-      "attention",
-      "mail",
-      "projects",
-    ]);
-  const pref = (name: string, value: string) =>
-    setPrefs((old) => ({ ...old, [name]: value }));
-  const [demo, setDemo] = saved("demo", true),
-    [local, setData, status, dirty] = useRecords(demo),
-    git = useGit(local, notify),
-    data = git.data,
-    [mode, setMode] = saved("theme", read("light", true) ? "light" : "dark"),
-    [customTheme, setCustom] = saved<Record<string, string>>("tokens", {}),
-    [system, S] = useState(matchMedia("(prefers-color-scheme: light)").matches),
-    [order, reorder] = saved(
-      "modules",
-      modules.map((x) => x.id),
-    ),
-    [pins, pin] = saved<string[]>("pins", []),
-    [logs, log] = saved<string[]>("history", []),
-    [left, L] = saved("left", 250),
-    [right, B] = saved("right", 0),
-    [bottom, D] = saved("bottom", 0),
-    [hidden, hide] = saved<string[]>("hidden", []);
-  useEffect(() => {
-    if (localStorage.getItem("moduleVersion") !== "3") {
-      reorder((prev) =>
-        Array.from(new Set([...prev, "ideas", "documents", "mail", "repos"])),
-      );
-      localStorage.setItem("moduleVersion", "3");
-    }
-  }, []);
-  const [filters, setFilters] = saved<Record<string, string>>("filters", {}),
-    [selected, select] = saved<Record<string, string>>("selection", {}),
-    [peek, preview] = useState(""),
-    [properties, showProps] = useState(""),
-    [assistant, chat] = useState(false),
-    [unread, count] = saved("unread", 0),
-    [closed, remember] = saved<string[]>("closed", []),
-    [tabIds, setTabs] = useState<string[]>([]),
-    [off, hideCalendar] = saved<string[]>("calHidden", []),
-    [focus, focusDay] = saved("calDate", day()),
-    [presets, save] = saved<
-      Record<
-        string,
-        { filter: string; project: string; q: string; sort: string }
-      >
-    >("tasksFilters", {});
-  function filter(key: string, value: string) {
-    setFilters((f) => ({ ...f, [key]: value }));
-  }
-  const light = mode === "system" ? system : mode === "light";
-  function theme(l: boolean) {
-    setMode(l ? "light" : "dark");
-    setCustom({});
-  }
-  useEffect(() => {
-    const media = matchMedia("(prefers-color-scheme: light)");
-    media.onchange = () => S(media.matches);
-    return () => {
-      media.onchange = null;
-    };
-  }, []);
-  const [profiles, setProfiles] = saved<Record<string, string>>("profiles", {});
-  const [active, A] = useState("home"),
-    [menu, M] = useState(""),
-    [query, Q] = useState(""),
-    [context, C] = useState<[number, number, string] | null>(null);
-  const ref = useRef<DockviewApi | null>(null);
-  const get = (id: string) => data.find((r) => r.id === id);
-  const page = (id: string) => pages.find((m) => m.id === id);
-  const title = (id: string) =>
-    get(id)?.title || page(id)?.title || "Без названия";
-  function open(id: string, split = false, label = title(id)) {
-    const rec = get(id);
-    if (
-      rec?.type === "mail" &&
-      rec.status === "Все входящие" &&
-      rec.meta?.read !== "1"
-    )
-      update(rec, { meta: { ...rec.meta, read: "1" } });
-    if (id === "today" || id === "inbox") {
-      filter("tasks", id === "today" ? "Сегодня" : "Входящие");
-      id = "tasks";
-      label = title(id);
-    }
-    if (id === peek) preview("");
-    if (id === "assistant") chat(false);
-    const api = ref.current!;
-    const old = api.getPanel(id);
-    if (old) {
-      if (
-        split &&
-        api.activeGroup &&
-        old.group === api.activeGroup &&
-        old.group.panels.length > 1
-      )
-        old.api.moveTo({ group: api.activeGroup, position: "right" });
-      old.api.setActive();
-      return;
-    }
-    api.addPanel({
-      id,
-      component: "editor",
-      tabComponent: "tab",
-      title: label,
-      position:
-        split && api.activePanel
-          ? { referencePanel: api.activePanel, direction: "right" }
-          : undefined,
-    });
-  }
-  const owner =
-    get(active)?.type === "folders" ? "projects" : get(active)?.type || active;
-  const target = get(active) || get(selected[active]);
-  function inspect(id: string, source = active) {
-    select((prev) => ({ ...prev, [source]: id }));
-    chat(false);
-    B(right || 286);
-  }
-  function browse(id: string) {
-    if (prefs.preview === "off") return open(id);
-    if (peek && peek !== id && !pins.includes(peek))
-      ref.current?.getPanel(peek)?.api.close();
-    const exists = ref.current?.getPanel(id);
-    open(id);
-    if (!exists || peek === id) preview(id);
-  }
-  function navigate(type: string, value: string) {
-    filter(type, value);
-    select((prev) => ({ ...prev, [type]: "" }));
-    open(type);
-  }
-  function restore() {
-    const id = closed.find((x) => get(x) || page(x));
-    if (id) {
-      open(id);
-      remember((l) => l.filter((x) => x !== id));
-    }
-  }
-  function notify(text: string) {
-    if (text.startsWith("Напоминание")) count((n) => n + 1);
-
-    log((l) =>
-      [new Date().toLocaleTimeString("ru") + "  " + text, ...l].slice(0, 100),
-    );
-  }
+  const [pending, draft] = useState<R | null>(null);
+  const settings = usePreferences();
+  const {
+    prefs, pref, widgets, setWidgets, demo, setDemo, mode, setMode,
+    customTheme, setCustom, light, theme, order, reorder, pins, pin,
+    left, L, right, B, bottom, D, hidden, hide, filters, filter,
+    off, hideCalendar, focus, focusDay, presets, save, profiles, setProfiles,
+  } = settings;
+  const { logs, log, unread, count, notify } = useNotifications();
+  const [local, setData, status, dirty] = useRecords(demo);
+  const git = useGit(local, notify), data = git.data;
+  const {
+    recent, selected, select, peek, preview, properties, showProps,
+    assistant, chat, closed, restore, tabIds, owner, target,
+    inspect, browse, navigate, active, menu, M, query, Q, context, C,
+    get, page, title, open, palette, split, ready, ref,
+  } = useNavigation(data, settings, update);
   function createTask(r: R, expand = false) {
     const record = prepareTask(r);
     if (!record) return;
@@ -261,16 +119,6 @@ export function controller() {
     setData((d) => removeRecord(d, id));
     notify("Удалено • " + title(id));
   }
-  function palette(mode: string) {
-    M(mode);
-    Q("");
-  }
-  function split() {
-    let other = ref.current?.panels.find(
-      (p) => p.id !== active && p.group === ref.current?.activeGroup,
-    );
-    open(other?.id ?? (active === "notes" ? "tasks" : "notes"), true);
-  }
   const commands: Record<string, () => void> = {
     "Проводник объектов": () => open("explorer"),
     Избранное: () => open("stars"),
@@ -318,87 +166,14 @@ export function controller() {
     if (m.singular) commands["Создать " + m.singular] = () => add(m.id);
     Object.assign(commands, m.commands);
   }
-  useEffect(() => {
-    function key(e: KeyboardEvent) {
-      if (pending || projectDraft) return;
-      if (e.key === "Escape") {
-        showProps("");
-        M("");
-        C(null);
-        return;
-      }
-      if (!e.ctrlKey && !e.metaKey) return;
-      let k = e.code.replace(/^(Key|Digit)/, "").toLowerCase();
-      const m = pages.find((x) => x.key === (e.key === "," ? "," : k));
-      const run: Record<string, () => void> = {
-        ...(e.shiftKey ? { t: restore } : {}),
-        p: () => palette(e.shiftKey ? "commands" : "search"),
-        k: () => palette("search"),
-        b: commands.Проводник,
-        j: commands.Уведомления,
-        backslash: split,
-        enter: () => add("tasks"),
-      };
-      if (m || run[k]) {
-        e.preventDefault();
-        if (m) open(m.id);
-        else run[k]();
-      }
-    }
-    window.addEventListener("keydown", key);
-    return () => window.removeEventListener("keydown", key);
+  useShortcuts({
+    blocked: !!(pending || projectDraft),
+    escape: () => { showProps(""); M(""); C(null); },
+    open, restore, palette, split,
+    toggleExplorer: commands.Проводник,
+    toggleNotifications: commands.Уведомления,
+    createTask: () => add("tasks"),
   });
-  function ready({ api }: { api: DockviewApi }) {
-    ref.current = api;
-    api.onDidActivePanelChange((p) => {
-      A(p?.id || "");
-      if (p && !page(p.id))
-        visit((prev) => [p.id, ...prev.filter((x) => x !== p.id)].slice(0, 12));
-      showProps("");
-      chat(false);
-    });
-    api.onDidRemovePanel((p) =>
-      remember((list) =>
-        [p.id, ...list.filter((x) => x !== p.id)].slice(0, 20),
-      ),
-    );
-    function sync() {
-      setTabs(api.panels.map((x) => x.id));
-      localStorage.setItem("layout", JSON.stringify(api.toJSON()));
-    }
-    const layout = read<ReturnType<DockviewApi["toJSON"]> | null>(
-      "layout",
-      null,
-    );
-    try {
-      if (
-        layout &&
-        prefs.restore !== "off" &&
-        Object.keys(layout.panels).length
-      )
-        api.fromJSON(layout);
-    } catch (err) {
-      console.error(err);
-      api.clear();
-    }
-    if (!api.panels.length) {
-      if (
-        layout &&
-        !Object.keys(layout.panels || {}).length &&
-        prefs.restore !== "off"
-      )
-        A("");
-      else open("home");
-    }
-    for (const panel of [...api.panels])
-      if (["today", "inbox"].includes(panel.id)) {
-        const id = panel.id;
-        panel.api.close();
-        open(id);
-      }
-    sync();
-    api.onDidLayoutChange(sync);
-  }
   return {
     conversation,
     dirty,
