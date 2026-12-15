@@ -29,6 +29,8 @@ export function Planner({ type }: { type: string }) {
     projects = type === "projects";
   const [group, G] = saved(type + "Group", "Без группировки"),
     { presets, save } = s;
+  const createDate =
+    choice === "Предстоящие" ? day(1) : /^\d{4}-/.test(choice) ? choice : day();
   const rows = s.data
     .filter(
       (r) =>
@@ -97,9 +99,22 @@ export function Planner({ type }: { type: string }) {
     <>
       <div className="heading">
         <h1>{s.title(type)}</h1>
-        <small>{rows.length}</small>
+        <small>
+          {/^\d{4}-/.test(choice) ? choice + " · " : ""}
+          {rows.length}
+        </small>
         <i />
-        <Button className="primary" onClick={() => s.add(type, project)}>
+        <Button
+          className="primary"
+          onClick={() =>
+            s.add(
+              type,
+              project,
+              task ? createDate : undefined,
+              choice.startsWith("#") ? { tags: choice.slice(1) } : {},
+            )
+          }
+        >
           <Plus />
           {task ? "Новая задача" : "Новый проект"}
         </Button>
@@ -149,7 +164,7 @@ export function Planner({ type }: { type: string }) {
             e.preventDefault();
             if (!text.trim()) return;
             const r = item("tasks", text.trim(), project);
-            if (choice === "Предстоящие") r.date = day(1);
+            r.date = createDate;
             if (choice.startsWith("#")) r.tags = choice.slice(1);
             s.createTask(r);
             setText("");
@@ -266,6 +281,7 @@ export function Planner({ type }: { type: string }) {
               "Срок",
               projects ? "Прогресс" : "Приоритет",
               "Статус",
+              ...(projects ? ["Участник", "Открытые задачи"] : []),
             ]}
           >
             {rows.map((r) => (
@@ -308,6 +324,19 @@ export function Planner({ type }: { type: string }) {
                     {r.done ? states[2] : r.status || states[0]}
                   </Button>
                 </td>
+                {projects && (
+                  <>
+                    <td>{s.get(r.person || "")?.title || "—"}</td>
+                    <td>
+                      {
+                        s.data.filter(
+                          (x) =>
+                            x.type === "tasks" && x.project === r.id && !x.done,
+                        ).length
+                      }
+                    </td>
+                  </>
+                )}
               </tr>
             ))}
           </DataTable>

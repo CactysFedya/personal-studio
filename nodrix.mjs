@@ -95,27 +95,29 @@ try {
     .first()
     .waitFor();
   await shot("work-block");
-  await nav("Настройки").click()
-  await p.locator("aside").getByText("ИИ",{exact:true}).click()
-  await p.getByPlaceholder("Имя модели Ollama").fill("local-mock")
-  const requests=[]
-  await p.route("http://127.0.0.1:11434/**",route=>{
-    requests.push(route.request().postDataJSON())
-    return route.fulfill({json:{message:{content:"Ответ тестового адаптера"}}})
-  })
-  await nav("Помощник · Ollama").click()
-  await p.getByPlaceholder("Задать вопрос").fill("План")
-  p.once("dialog",dialog=>dialog.dismiss())
-  await p.getByText("Спросить",{exact:true}).click()
-  assert.equal(requests.length,0)
-  p.once("dialog",dialog=>dialog.accept())
-  await p.getByText("Спросить",{exact:true}).click()
-  await p.getByText("Ответ тестового адаптера").waitFor()
-  assert.equal(requests.length,1)
-  assert.deepEqual(requests[0].messages,[{role:"user",content:"План"}])
-  await p.getByTitle("В отдельную вкладку").click()
-  await p.locator(".editor").getByText("Ответ тестового адаптера").waitFor()
-  console.log("Ollama mock consent and session OK")
+  await nav("Настройки").click();
+  await p.locator("aside").getByText("ИИ", { exact: true }).click();
+  await p.getByPlaceholder("Имя модели Ollama").fill("local-mock");
+  const requests = [];
+  await p.route("http://127.0.0.1:11434/**", (route) => {
+    requests.push(route.request().postDataJSON());
+    return route.fulfill({
+      json: { message: { content: "Ответ тестового адаптера" } },
+    });
+  });
+  await nav("Помощник · Ollama").click();
+  await p.getByPlaceholder("Задать вопрос").fill("План");
+  p.once("dialog", (dialog) => dialog.dismiss());
+  await p.getByText("Спросить", { exact: true }).click();
+  assert.equal(requests.length, 0);
+  p.once("dialog", (dialog) => dialog.accept());
+  await p.getByText("Спросить", { exact: true }).click();
+  await p.getByText("Ответ тестового адаптера").waitFor();
+  assert.equal(requests.length, 1);
+  assert.deepEqual(requests[0].messages, [{ role: "user", content: "План" }]);
+  await p.getByTitle("В отдельную вкладку").click();
+  await p.locator(".editor").getByText("Ответ тестового адаптера").waitFor();
+  console.log("Ollama mock consent and session OK");
   assert.deepEqual(errors, []);
   console.log(
     "Nodrix welcome, draft, preferences, themes, focus and work blocks OK",

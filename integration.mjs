@@ -130,21 +130,18 @@ try {
   const nav = (title) =>
     p.locator("nav").getByTitle(title, { exact: true }).click();
   await nav("Почта");
-  await p
-    .getByLabel("Импорт EML")
-    .setInputFiles({
-      name: "demo.eml",
-      mimeType: "message/rfc822",
-      buffer: Buffer.from(
-        "From: demo@example.invalid\r\nSubject: Demo report\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nТестовое письмо без внешних ресурсов",
-      ),
-    });
+  await p.getByLabel("Импорт EML").setInputFiles({
+    name: "demo.eml",
+    mimeType: "message/rfc822",
+    buffer: Buffer.from(
+      "From: demo@example.invalid\r\nSubject: Demo report\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nТестовое письмо без внешних ресурсов",
+    ),
+  });
+  await p.locator(".reading button").filter({ hasText: "Demo report" }).click();
   await p
     .locator(".message pre")
     .getByText("Тестовое письмо без внешних ресурсов")
     .waitFor();
-  await nav("Почта");
-  await p.locator(".reading button").getByText("Demo report").click();
   await p.screenshot({ path: "screens/mail-reading.png" });
   await p.locator(".message").getByText("Создать задачу").click();
   await p

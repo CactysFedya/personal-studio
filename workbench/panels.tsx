@@ -7,7 +7,6 @@ import {
   Clock,
   Star,
   Folder,
-  Settings,
   FileText,
   AlarmClock,
   Inbox,
@@ -17,11 +16,10 @@ import {
   Tag,
   ArrowUpRight,
   Trash2,
-  Bot,
 } from "lucide-react";
 import { modules, type RecordItem as R } from "../model";
 import { Tabs, TreeView, SearchInput } from "../ui";
-import { useStudio, saved } from "./controller";
+import { useStudio } from "./controller";
 import { moduleFor } from "./registry";
 import { Rows } from "./rows";
 export function Side() {

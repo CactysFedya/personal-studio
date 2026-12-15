@@ -79,6 +79,8 @@ export function Dashboard() {
   function go(key: string) {
     if (key === "mail") return s.navigate("mail", "Непрочитанные");
     if (key === "calendar") s.focusDay(today);
+    if (key === "projects") return s.navigate("projects", "Активные");
+    if (key === "notes" || key === "ideas") return s.navigate(key, "Все");
     if (key === "tasks" || key === "attention" || key === "done") {
       s.filter("tasksSearch", "");
       s.navigate(

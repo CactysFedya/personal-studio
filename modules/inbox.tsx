@@ -4,7 +4,7 @@ import { requestAPI } from "../storage";
 import { Button, SearchInput } from "../ui";
 import { type Props, Title, Description, Meta } from "./cards";
 import { ArrowUpRight, Star } from "lucide-react";
-import type { RecordItem as R } from "../model";
+import { item, type RecordItem as R } from "../model";
 
 export function unread(r: R) {
   return (
@@ -116,12 +116,16 @@ export function Inbox() {
         );
       const { subject, body, ...meta } = await res.json();
       s.filter("mail", "Все входящие");
-      s.add("mail", "", undefined, {
-        title: subject,
-        body,
-        meta,
-        status: "Все входящие",
-      });
+      s.setData((old) => [
+        {
+          ...item("mail", subject, "", "", body),
+          meta,
+          status: "Все входящие",
+        },
+        ...old,
+      ]);
+      s.notify("Импорт письма • " + subject);
+      Q("");
     } catch (e) {
       fail(String(e));
     }

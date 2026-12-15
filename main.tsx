@@ -37,9 +37,9 @@ import { Dialog } from "./ui";
 import { Alarms } from "./modules/alarms";
 import { Welcome } from "./workbench/start";
 import { CreateTask } from "./modules/create";
+import { Icon, popup } from "./workbench/rows";
 const panel = { editor: Editor },
   tabs = { tab: DocumentTab };
-import { Icon, popup } from "./workbench/rows";
 function DocumentTab({ api }: IDockviewPanelHeaderProps) {
   const s = useStudio(),
     id = api.id;

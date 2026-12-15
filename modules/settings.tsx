@@ -133,7 +133,9 @@ export function Preferences() {
   const section = s.filters.settings || "Общие";
   useEffect(() => setQuery(""), [section]);
   const match = (v: string) =>
-    v.toLowerCase().includes((query || section).toLowerCase());
+    query.trim()
+      ? v.toLowerCase().includes(query.trim().toLowerCase())
+      : v.toLowerCase().startsWith(section.toLowerCase());
   return (
     <>
       <h1>Настройки</h1>
@@ -337,9 +339,33 @@ export function Preferences() {
           {x} · подключение пока недоступно. Данные не отправляются.
         </p>
       ))}
-      {match(
-        "Данные хранилище резервное копирование импорт экспорт демо безопасность",
-      ) && (
+      {match("Безопасность") && (
+        <>
+          <h3>Локальные данные</h3>
+          <p>
+            База, экспорт и снимки не зашифрованы. Сервер предназначен для
+            127.0.0.1. Пароли в записях хранить нельзя.
+          </p>
+          <Button onClick={() => s.pref("model", "")}>
+            Отключить запросы к Ollama
+          </Button>
+        </>
+      )}
+      {match("Хранилище") && (
+        <>
+          <h3>Хранилище</h3>
+          <p>
+            {s.status} · Объектов {s.data.length} · Объём записей{" "}
+            {Math.ceil(new Blob([JSON.stringify(s.data)]).size / 1024)} КиБ
+          </p>
+          <Button
+            onClick={() => s.navigate("settings", "Резервное копирование")}
+          >
+            Перейти к копиям и экспорту
+          </Button>
+        </>
+      )}
+      {match("Резервное копирование импорт экспорт демо данные") && (
         <>
           <h3>Данные и резервные копии</h3>
           <p>
