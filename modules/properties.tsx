@@ -1,3 +1,4 @@
+import { ProjectProperties } from "../projects/tree";
 import { Meta } from "./cards";
 import { useStudio } from "../workbench/controller";
 import { Rows } from "../workbench/rows";
@@ -64,6 +65,17 @@ export function Fields({ r }: { r: R }) {
       .map((x) => [x.id, x.title]);
   return (
     <>
+      {task &&
+        r.id.startsWith("github:") &&
+        input("alarm", "Напомнить", "datetime-local")}
+      {task && input("milestone", "Этап")}
+      {project && <ProjectProperties r={r} />}
+      {r.id.startsWith("github:") && (
+        <p>
+          GitHub · {r.meta?.repo} #{r.meta?.number} {r.meta?.state} · только
+          чтение
+        </p>
+      )}
       {r.type === "people" && (
         <>
           <Meta
@@ -160,25 +172,7 @@ export function Fields({ r }: { r: R }) {
             ["Средний"],
             ["Низкий"],
           ])}
-        {project && (
-          <span>
-            Цвет
-            <div className="inline">
-              {colors.map((c) => (
-                <button
-                  key={c}
-                  title={c}
-                  style={{ background: c, width: 24, height: 24 }}
-                  onClick={() => s.update(r, { color: c })}
-                >
-                  {r.color === c && <Check />}
-                </button>
-              ))}
-            </div>
-          </span>
-        )}
-
-        {(project || task) && (
+        {(project || task) && !r.id.startsWith("github:") && (
           <>
             <span>
               Статус
@@ -201,13 +195,14 @@ export function Fields({ r }: { r: R }) {
       </InspectorSection>
       {(task || event || project || r.type === "reminders") && (
         <InspectorSection title="Планирование">
-          {(event || task || r.type === "reminders") && (
-            <>
-              {input("date", task ? "Срок" : "Дата", "date")}
-              {!r.allDay && input("time", "Время", "time")}
-              {event && !r.allDay && input("body", "Окончание", "time")}
-            </>
-          )}
+          {(event || task || r.type === "reminders") &&
+            !r.id.startsWith("github:") && (
+              <>
+                {input("date", task ? "Срок" : "Дата", "date")}
+                {!r.allDay && input("time", "Время", "time")}
+                {event && !r.allDay && input("body", "Окончание", "time")}
+              </>
+            )}
           {event && (
             <>
               <span>
@@ -243,20 +238,21 @@ export function Fields({ r }: { r: R }) {
               </span>
             </>
           )}
-          {(event || task || r.type === "reminders") && (
-            <>
-              {input(
-                "repeat",
-                "Повтор",
-                "",
-                frequencies.map((f, i) => [
-                  f,
-                  ["Ежедневно", "Еженедельно", "Ежемесячно", "Ежегодно"][i],
-                ]),
-              )}
-              {input("alarm", "Напомнить", "datetime-local")}
-            </>
-          )}
+          {(event || task || r.type === "reminders") &&
+            !r.id.startsWith("github:") && (
+              <>
+                {input(
+                  "repeat",
+                  "Повтор",
+                  "",
+                  frequencies.map((f, i) => [
+                    f,
+                    ["Ежедневно", "Еженедельно", "Ежемесячно", "Ежегодно"][i],
+                  ]),
+                )}
+                {input("alarm", "Напомнить", "datetime-local")}
+              </>
+            )}
           {project && (
             <>
               {input("milestone", "Контрольная точка")}

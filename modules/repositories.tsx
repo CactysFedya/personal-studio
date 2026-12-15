@@ -43,11 +43,13 @@ export function Repositories() {
   const s = useStudio(),
     [repo, setRepo] = useState(""),
     [error, fail] = useState("");
-  const selected = s.filters.repos || "GitHub",
+  const selected =
+      s.filters.repos === "GitLab" ? "GitLab" : ("GitHub" as string),
     provider = selected === "GitLab" ? "GitLab" : "GitHub";
   const list = s.data.filter(
     (x) =>
       x.type === "repos" &&
+      !x.id.startsWith("github:") &&
       (selected === "Избранное"
         ? x.star
         : selected.startsWith("repo:")

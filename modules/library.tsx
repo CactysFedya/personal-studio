@@ -1,3 +1,4 @@
+import { MarkdownEditor } from "../projects/markdown";
 import { useRef } from "react";
 import { useStudio, saved } from "../workbench/controller";
 import { Rows } from "../workbench/rows";
@@ -94,16 +95,7 @@ export function NoteCard({ r }: Props) {
           </Button>
         )}
       </div>
-      {mode === "Markdown" ? (
-        <textarea
-          className="markdown"
-          aria-label="Markdown"
-          value={r.body}
-          onChange={(e) => s.update(r, { body: e.target.value })}
-        />
-      ) : (
-        <Rich r={r} />
-      )}
+      {mode === "Markdown" ? <MarkdownEditor r={r} source /> : <Rich r={r} />}
       <Attachments r={r} />
     </div>
   );

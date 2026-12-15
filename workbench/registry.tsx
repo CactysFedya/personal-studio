@@ -1,3 +1,11 @@
+import { ProjectWorkspace } from "../projects/workspace";
+import {
+  ProjectSide,
+  FolderCard,
+  ProjectProperties,
+  treeMenu,
+} from "../projects/tree";
+import { RepoList, RepoCard, RepoSide } from "../integrations/views";
 import { Message, Inbox } from "../modules/inbox";
 import { Repositories, RepositoryItem } from "../modules/repositories";
 import type { ComponentType } from "react";
@@ -78,12 +86,20 @@ registerWorkspace("calendar", {
   menu: remind,
   settings: "Календари",
 });
+registerWorkspace("folders", {
+  view: () => <Planner type="projects" />,
+  side: ProjectSide,
+  card: FolderCard,
+  inspector: ProjectProperties,
+  menu: treeMenu,
+});
 registerWorkspace("projects", {
   view: () => <Planner type="projects" />,
-  card: ProjectCard,
+  card: ProjectWorkspace,
+  side: ProjectSide,
   inspector: Fields,
   filters: ["Все", "Активные", "Избранное", "Архив"],
-  menu: remind,
+  menu: (s, r) => ({ ...remind(s, r), ...treeMenu(s, r) }),
 });
 registerWorkspace("people", {
   view: People,
@@ -150,12 +166,13 @@ registerWorkspace("mail", {
   settings: "Почтовые аккаунты",
 });
 registerWorkspace("repos", {
-  view: Repositories,
-  card: RepositoryItem,
+  view: RepoList,
+  side: RepoSide,
+  card: RepoCard,
   inspector: Fields,
   menu: remind,
   filters: ["GitHub", "GitLab", "Избранное"],
-  settings: "GitHub/GitLab",
+  settings: "GitHub",
 });
 registerWorkspace("assistant", {
   view: Assistant,
@@ -177,7 +194,9 @@ registerWorkspace("settings", {
     "Календари",
     "Интеграции",
     "Почтовые аккаунты",
-    "GitHub/GitLab",
+    "GitHub",
+    "GitLab",
+    "Синхронизация",
     "ИИ",
     "Уведомления",
     "Хранилище",

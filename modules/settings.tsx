@@ -1,3 +1,4 @@
+import { GitSettings, Journal } from "../integrations/views";
 import { sections as blocks } from "./dashboard";
 import { useEffect, useState } from "react";
 import { useStudio } from "../workbench/controller";
@@ -200,6 +201,11 @@ export function Preferences() {
           ))}
         </>
       )}
+      {match("GitHub") && <GitSettings />}
+      {match("Синхронизация") && <Journal />}
+      {match("Интеграции") && (
+        <Button onClick={() => s.navigate("settings", "GitHub")}>GitHub</Button>
+      )}
       {match("Интеграции") && (
         <p>
           Доступны локальные EML и JSON, а также запросы к Ollama по
@@ -334,7 +340,7 @@ export function Preferences() {
           </Button>
         </>
       )}
-      {["Почтовые аккаунты", "GitHub/GitLab"].filter(match).map((x) => (
+      {["Почтовые аккаунты", "GitLab"].filter(match).map((x) => (
         <p key={x}>
           {x} · подключение пока недоступно. Данные не отправляются.
         </p>
@@ -355,8 +361,8 @@ export function Preferences() {
         <>
           <h3>Хранилище</h3>
           <p>
-            {s.status} · Объектов {s.data.length} · Объём записей{" "}
-            {Math.ceil(new Blob([JSON.stringify(s.data)]).size / 1024)} КиБ
+            {s.status} · Объектов {s.local.length} · Объём записей{" "}
+            {Math.ceil(new Blob([JSON.stringify(s.local)]).size / 1024)} КиБ
           </p>
           <Button
             onClick={() => s.navigate("settings", "Резервное копирование")}
@@ -376,7 +382,7 @@ export function Preferences() {
             download="studio.json"
             href={
               "data:application/json;charset=utf-8," +
-              encodeURIComponent(JSON.stringify(s.data))
+              encodeURIComponent(JSON.stringify(s.local))
             }
           >
             Экспорт JSON
@@ -409,7 +415,7 @@ export function Preferences() {
                 const res = await requestAPI("/api/backup", {
                   method: "POST",
                   headers: { "Content-Type": "application/json" },
-                  body: JSON.stringify({ demo: s.demo, items: s.data }),
+                  body: JSON.stringify({ demo: s.demo, items: s.local }),
                 });
                 if (!res.ok) throw Error();
                 alert("Копия сохранена в SQLite");
@@ -428,7 +434,7 @@ export function Preferences() {
                     "Удалить только помеченные примеры? Записи v0.1 без меток сохранятся.",
                   )
                 ) {
-                  const ids = s.data.filter((r) => r.demo).map((r) => r.id);
+                  const ids = s.local.filter((r) => r.demo).map((r) => r.id);
                   ids.forEach((id) => s.ref.current?.getPanel(id)?.api.close());
                   s.setData((d) =>
                     d

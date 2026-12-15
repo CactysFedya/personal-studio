@@ -1,3 +1,4 @@
+import { useGit } from "../integrations/store";
 import { useConversation } from "../modules/assistant";
 import { createContext, useState, useRef, useEffect, useContext } from "react";
 import type { DockviewApi } from "dockview-react";
@@ -21,6 +22,7 @@ export const Store = createContext<ReturnType<typeof controller>>(null!);
 export const useStudio = () => useContext(Store);
 export function controller() {
   const conversation = useConversation();
+  const [projectDraft, composeProject] = useState<R | null>(null);
   const [pending, draft] = useState<R | null>(null),
     [recent, visit] = saved<string[]>("recent", []),
     [prefs, setPrefs] = saved<Record<string, string>>("preferences", {}),
@@ -33,7 +35,9 @@ export function controller() {
     ]);
   const pref = (name: string, value: string) =>
     setPrefs((old) => ({ ...old, [name]: value }));
-  const [data, setData, status, dirty] = useRecords(),
+  const [local, setData, status, dirty] = useRecords(),
+    git = useGit(local, notify),
+    data = git.data,
     [demo, setDemo] = saved("demo", true),
     [mode, setMode] = saved("theme", read("light", true) ? "light" : "dark"),
     [customTheme, setCustom] = saved<Record<string, string>>("tokens", {}),
@@ -136,7 +140,8 @@ export function controller() {
           : undefined,
     });
   }
-  const owner = get(active)?.type || active;
+  const owner =
+    get(active)?.type === "folders" ? "projects" : get(active)?.type || active;
   const target = get(active) || get(selected[active]);
   function inspect(id: string, source = active) {
     select((prev) => ({ ...prev, [source]: id }));
@@ -196,6 +201,10 @@ export function controller() {
     }
     if (date !== undefined) r.date = date;
     Object.assign(r, extra);
+    if (type === "projects" || type === "folders") {
+      composeProject(r);
+      return;
+    }
     if (type === "tasks") {
       draft(r);
       return;
@@ -212,6 +221,11 @@ export function controller() {
       !changes.title.trim()
     )
       return;
+    if (
+      r.id.startsWith("github:") &&
+      ["title", "body", "done", "status", "repeat"].some((k) => k in changes)
+    )
+      return alert("Поля GitHub доступны только для чтения");
     if (peek === r.id) preview("");
     if (changes.parent || changes.depends) {
       const key = changes.parent ? "parent" : "depends";
@@ -235,6 +249,8 @@ export function controller() {
     const entry =
       new Date().toLocaleString("ru") + " · " + Object.keys(changes).join(", ");
     setData((d) => {
+      if (r.id.startsWith("github:") && !d.some((x) => x.id === r.id))
+        d = [...d, { ...item(r.type, ""), id: r.id, date: "" }];
       const next = d.map((e) =>
         e.id === r.id
           ? {
@@ -273,13 +289,31 @@ export function controller() {
       notify((changes.done ? "Завершено • " : "Возвращено • ") + r.title);
   }
   function remove(id: string) {
-    if (!confirm("Удалить «" + title(id) + "»?")) return;
+    if (id.startsWith("github:"))
+      return alert("Удаление внешних объектов недоступно");
+    const rec = get(id);
+    const folder = rec?.type === "folders";
+    if (
+      !confirm(
+        "Удалить «" +
+          title(id) +
+          "»?" +
+          (folder
+            ? " Содержимое будет перемещено на уровень выше. Проекты и задачи останутся."
+            : " Связанные объекты останутся."),
+      )
+    )
+      return;
     ref.current?.getPanel(id)?.api.close();
     setData((d) =>
       d
         .filter((r) => r.id !== id)
         .map((r) => ({
           ...r,
+          ...(r.folder === id ? { folder: rec?.folder || "" } : {}),
+          ...(r.links?.includes(id)
+            ? { links: r.links.filter((x) => x !== id) }
+            : {}),
           ...Object.fromEntries(
             ["project", "parent", "depends", "person", "link"]
               .filter((k) => r[k as keyof R] === id)
@@ -348,7 +382,7 @@ export function controller() {
   }
   useEffect(() => {
     function key(e: KeyboardEvent) {
-      if (pending) return;
+      if (pending || projectDraft) return;
       if (e.key === "Escape") {
         showProps("");
         M("");
@@ -430,6 +464,8 @@ export function controller() {
   return {
     conversation,
     dirty,
+    projectDraft,
+    composeProject,
     pending,
     draft,
     createTask,
@@ -439,6 +475,8 @@ export function controller() {
     widgets,
     setWidgets,
     data,
+    git,
+    local,
     filters,
     filter,
     selected,

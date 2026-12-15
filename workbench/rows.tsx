@@ -50,7 +50,8 @@ export function Rows({ rows }: { rows: R[] }) {
           >
             {r.type === "tasks" ? (
               <button
-                title="Готово"
+                disabled={r.id.startsWith("github:")}
+                title={r.id.startsWith("github:") ? "Статус GitHub" : "Готово"}
                 className="circle"
                 onClick={(e) => {
                   e.stopPropagation();
@@ -62,7 +63,10 @@ export function Rows({ rows }: { rows: R[] }) {
             ) : (
               <Icon id={r.id} />
             )}
-            <span>{s.title(r.id)}</span>
+            <span>
+              {r.meta?.number && "GitHub #" + r.meta.number + " · "}
+              {s.title(r.id)}
+            </span>
             {p && (
               <small
                 style={{

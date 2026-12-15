@@ -268,7 +268,10 @@ export function Bottom() {
   }, [tab, s.unread]);
   const list =
     tab === "Синхронизация"
-      ? ["Синхронизация отключена"]
+      ? [
+          s.git.busy ? "Обновление…" : "GitHub",
+          ...s.git.events.map((e) => e.stamp + " · " + e.message),
+        ]
       : tab === "Диагностика"
         ? [s.status, Intl.DateTimeFormat().resolvedOptions().timeZone]
         : tab === "Операции"

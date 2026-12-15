@@ -1,3 +1,5 @@
+import { Remote } from "../integrations/views";
+import { linked as isLinked } from "../projects/links";
 import { useState } from "react";
 import { useStudio, saved } from "../workbench/controller";
 import { Rows } from "../workbench/rows";
@@ -170,9 +172,15 @@ export function TaskCard({ r }: Props) {
   const s = useStudio();
   return (
     <div className="record">
-      <Title r={r} />
-      <Complete r={r} />
-      <Description r={r} />
+      {r.id.startsWith("github:") ? (
+        <Remote r={r} />
+      ) : (
+        <>
+          <Title r={r} />
+          <Complete r={r} />
+          <Description r={r} />
+        </>
+      )}
       <Lines r={r} field="checklist" title="Чек-лист" />
       <h3>
         Подзадачи
@@ -223,7 +231,7 @@ export function ProjectList({ rows }: { rows: R[] }) {
   return (
     <div className="projects">
       {rows.map((r) => {
-        const linked = s.data.filter((t) => t.project === r.id),
+        const linked = s.data.filter((t) => isLinked(r, t)),
           tasks = linked.filter((t) => t.type === "tasks"),
           open = tasks.filter((t) => !t.done).length;
         return (
@@ -271,7 +279,10 @@ function Related({ r, person }: Props & { person: boolean }) {
       t.link === r.id ||
       r.link === t.id ||
       (person
-        ? t.person === r.id || t.id === r.project
+        ? t.person === r.id ||
+          t.meta?.participants?.split(",").includes(r.id) ||
+          t.id === r.project ||
+          (t.type === "projects" && isLinked(t, r))
         : t.project === r.id || t.id === r.person),
   );
   const tasks = linked.filter((t) => t.type === "tasks");

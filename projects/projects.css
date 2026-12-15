@@ -1,0 +1,201 @@
+.treeNode {
+  display: flex;
+  align-items: center;
+  gap: 0 !important;
+}
+.treeNode button {
+  padding: 2px;
+  min-width: 0;
+}
+.treeNode button:last-child {
+  flex: 1;
+}
+.treeNode:hover {
+  background: var(--hover);
+}
+.treeNode:has(button:focus-visible) {
+  outline: 1px solid var(--focus);
+}
+.treeNode button span {
+  flex: 1;
+}
+.md {
+  overflow-wrap: anywhere;
+  line-height: 1.55;
+  min-width: 0;
+  overflow: auto;
+}
+.md img {
+  max-width: 100%;
+  max-height: 460px;
+}
+.md h1,
+.md h2,
+.md h3 {
+  margin: 12px 0 6px;
+}
+.md pre,
+.mdSource,
+.gitlog {
+  font:
+    12px/1.6 "Roboto Mono Variable",
+    monospace;
+  background: var(--panel);
+  padding: 12px;
+  overflow: auto;
+}
+.md pre {
+  white-space: pre;
+}
+.md .hljs-keyword,
+.md .hljs-title {
+  color: var(--accent);
+}
+.md .hljs-string {
+  color: var(--success);
+}
+.md .hljs-number {
+  color: var(--warning);
+}
+.md .hljs-comment {
+  color: var(--muted);
+}
+.mdSplit {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+textarea.mdSource {
+  min-height: 320px;
+  width: 100%;
+  margin: 0;
+}
+.picker select,
+.picker input:not([type="checkbox"]) {
+  width: 100%;
+  min-width: 0;
+}
+.picker label,
+.gitPanel label {
+  font-size: 12px;
+  letter-spacing: normal;
+  text-transform: none;
+  font-weight: 400;
+  height: auto;
+  padding: 3px;
+}
+.projectPage h3,
+.gitPanel h3 {
+  margin: 12px 0 6px;
+}
+.projectPage .metrics {
+  gap: 20px;
+}
+.projectPage .metrics strong {
+  font-size: 18px;
+  margin-right: 4px;
+}
+.projectPage .bar,
+.gitPanel .bar {
+  flex-wrap: wrap;
+}
+.gitPanel button,
+.projectPage button {
+  overflow-wrap: anywhere;
+}
+.gitPanel pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.gitPanel .error {
+  color: var(--danger);
+}
+.gitPanel table {
+  font-size: 12px;
+}
+.gitPanel table button,
+.projectPage table button {
+  white-space: normal;
+}
+.gitPanel summary,
+.projectPage summary {
+  cursor: pointer;
+  padding: 6px;
+  color: var(--accent);
+}
+.gitPanel summary:hover,
+.projectPage summary:hover {
+  background: var(--hover);
+}
+@container (max-width:620px) {
+  .mdSplit {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.gitPanel .inline,
+.projectPage .inline,
+.projectPage .heading,
+.gitPanel .heading {
+  flex-wrap: wrap;
+  height: auto;
+  min-width: 0;
+}
+.gitPanel h1,
+.projectPage h1,
+.gitRow {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.gitRow,
+.projectPage .metrics {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+}
+.linkList {
+  display: grid;
+  max-height: 200px;
+  overflow: auto;
+}
+.linkList label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-transform: none;
+  font-weight: 400;
+  cursor: pointer;
+}
+.gitPanel a {
+  color: var(--accent);
+}
+.gitPanel input[type="number"] {
+  width: 68px;
+}
+.gitPanel input[type="checkbox"],
+.linkList input {
+  width: 15px;
+  height: 15px;
+}
+.gitPanel section {
+  min-width: 0;
+}
+aside .bar.treeControls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) repeat(3, 24px);
+  gap: 2px;
+  align-items: center;
+}
+aside .treeControls input {
+  min-width: 0;
+  width: 100%;
+  margin: 0;
+}
+aside .treeControls button {
+  width: 24px;
+  padding: 3px;
+  justify-content: center;
+}
+.gitPanel .bar label:has(input[type="checkbox"]) {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}

@@ -36,6 +36,7 @@ import { Bot, List } from "lucide-react";
 import { Dialog } from "./ui";
 import { Alarms } from "./modules/alarms";
 import { Welcome } from "./workbench/start";
+import { ProjectDialog } from "./projects/tree";
 import { CreateTask } from "./modules/create";
 import { Icon, popup } from "./workbench/rows";
 const panel = { editor: Editor },
@@ -109,7 +110,7 @@ function Shell() {
   if (rec) {
     actions[rec.star ? "Убрать из избранного" : "В избранное"] = () =>
       s.update(rec, { star: !rec.star });
-    actions.Удалить = () => s.remove(id);
+    if (!id.startsWith("github:")) actions.Удалить = () => s.remove(id);
   }
   if (id.startsWith("module:")) {
     const key = id.slice(7);
@@ -173,6 +174,7 @@ function Shell() {
       onClick={() => s.C(null)}
     >
       <Alarms />
+      {s.projectDraft && <ProjectDialog initial={s.projectDraft} />}
       {s.pending && <CreateTask initial={s.pending} />}
       <header>
         <Layers className="logo" />
@@ -286,12 +288,18 @@ function Shell() {
         </Dialog>
       )}
       <footer>
-        <Layers /> Personal Studio <span>v0.4</span>
+        <Layers /> Personal Studio <span>v0.5</span>
         {s.demo && (
           <button onClick={() => s.open("settings")}>Демоданные</button>
         )}
         <i />
-        <span>Локально · Синхронизация отключена</span>
+        <span>
+          {s.git.busy
+            ? "GitHub · обновление…"
+            : s.git.accounts.some((a) => a.connected)
+              ? "GitHub · подключён"
+              : "Локально"}
+        </span>
         <Database />
         {s.status}
         <button onClick={commands.Уведомления}>

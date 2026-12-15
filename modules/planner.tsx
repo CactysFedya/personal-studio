@@ -1,3 +1,4 @@
+import { linked } from "../projects/links";
 import { useState } from "react";
 import { useStudio, saved } from "../workbench/controller";
 import { Rows } from "../workbench/rows";
@@ -13,21 +14,24 @@ import {
 import { Plus } from "lucide-react";
 import { states } from "./dates";
 import { ProjectList } from "./cards";
-export function Planner({ type }: { type: string }) {
+export function Planner({ type, scope }: { type: string; scope?: R }) {
+  const key = scope?.id || type,
+    [origin, O] = useState("Все"),
+    [repo, F] = useState("");
   const s = useStudio(),
-    [view, V] = saved(type + "View", "Список"),
+    [view, V] = saved(key + "View", "Список"),
     [selected, select] = useState<string[]>([]),
     [text, setText] = useState(""),
-    q = s.filters[type + "Search"] || "",
-    Q = (v: string) => s.filter(type + "Search", v),
-    sort = s.filters[type + "Sort"] || "Срок",
-    S = (v: string) => s.filter(type + "Sort", v),
-    choice = s.filters[type] || "Все",
+    q = s.filters[key + "Search"] || "",
+    Q = (v: string) => s.filter(key + "Search", v),
+    sort = s.filters[key + "Sort"] || "Срок",
+    S = (v: string) => s.filter(key + "Sort", v),
+    choice = scope ? "p:" + scope.id : s.filters[type] || "Все",
     project = choice.startsWith("p:") ? choice.slice(2) : "",
     filter = project || choice.startsWith("#") ? "Все" : choice;
   const task = type === "tasks",
     projects = type === "projects";
-  const [group, G] = saved(type + "Group", "Без группировки"),
+  const [group, G] = saved(key + "Group", "Без группировки"),
     { presets, save } = s;
   const createDate =
     choice === "Предстоящие" ? day(1) : /^\d{4}-/.test(choice) ? choice : day();
@@ -35,11 +39,32 @@ export function Planner({ type }: { type: string }) {
     .filter(
       (r) =>
         r.type === type &&
-        (!task || !project || r.project === project) &&
+        (!task ||
+          !project ||
+          r.project === project ||
+          (!!s.get(project) && linked(s.get(project)!, r))) &&
+        (!scope ||
+          ((!repo || r.meta?.repository === repo) &&
+            (origin === "Все" ||
+              (origin === "Открытые" && !r.done) ||
+              (origin === "Закрытые" && r.done) ||
+              (origin === "Локальные" && !r.id.startsWith("github:")) ||
+              (origin === "GitHub" && r.id.startsWith("github:"))))) &&
+        (view !== "Контрольные точки" ||
+          !!r.milestone ||
+          !!r.meta?.milestone) &&
         (!task ||
           !choice.startsWith("#") ||
           r.tags?.split(/[, ]+/).includes(choice.slice(1))) &&
-        [r.title, r.body, r.tags, r.priority]
+        [
+          r.title,
+          r.body,
+          r.tags,
+          r.priority,
+          r.person && s.title(r.person),
+          r.milestone,
+          r.meta?.search,
+        ]
           .join(" ")
           .toLowerCase()
           .includes(q.toLowerCase()) &&
@@ -90,42 +115,66 @@ export function Planner({ type }: { type: string }) {
     s.update(r, { status: x, done: x === states[2] });
   }
   function progress(r: R) {
-    const t = s.data.filter((x) => x.type === "tasks" && x.project === r.id);
+    const t = s.data.filter((x) => x.type === "tasks" && linked(r, x));
     return (
       <ProgressBar value={t.filter((x) => x.done).length / (t.length || 1)} />
     );
   }
   return (
     <>
-      <div className="heading">
-        <h1>{s.title(type)}</h1>
-        <small>
-          {/^\d{4}-/.test(choice) ? choice + " · " : ""}
-          {rows.length}
-        </small>
-        <i />
-        <Button
-          className="primary"
-          onClick={() =>
-            s.add(
-              type,
-              project,
-              task ? createDate : undefined,
-              choice.startsWith("#") ? { tags: choice.slice(1) } : {},
-            )
-          }
-        >
-          <Plus />
-          {task ? "Новая задача" : "Новый проект"}
-        </Button>
-      </div>
+      {scope ? (
+        <div className="bar">
+          <select value={origin} onChange={(e) => O(e.target.value)}>
+            {["Все", "Локальные", "GitHub", "Открытые", "Закрытые"].map((x) => (
+              <option key={x}>{x}</option>
+            ))}
+          </select>
+          <select value={repo} onChange={(e) => F(e.target.value)}>
+            <option value="">Все репозитории</option>
+            {scope.links
+              ?.filter((id) => id.startsWith("github:repo:"))
+              .map((id) => (
+                <option key={id} value={id}>
+                  {s.title(id)}
+                </option>
+              ))}
+          </select>
+        </div>
+      ) : (
+        <div className="heading">
+          <h1>{s.title(type)}</h1>
+          <small>
+            {/^\d{4}-/.test(choice) ? choice + " · " : ""}
+            {rows.length}
+          </small>
+          <i />
+          <Button
+            className="primary"
+            onClick={() =>
+              s.add(
+                type,
+                project,
+                task ? createDate : undefined,
+                choice.startsWith("#") ? { tags: choice.slice(1) } : {},
+              )
+            }
+          >
+            <Plus />
+            {task ? "Новая задача" : "Новый проект"}
+          </Button>
+        </div>
+      )}
       <div className="bar">
         <Tabs
           values={[
             "Список",
             "Таблица",
             "Kanban",
-            ...(projects ? ["Дорожная карта"] : []),
+            ...(scope
+              ? ["Дорожная карта", "Контрольные точки"]
+              : projects
+                ? ["Дорожная карта"]
+                : []),
           ]}
           value={view}
           onChange={V}
@@ -183,7 +232,7 @@ export function Planner({ type }: { type: string }) {
           <button disabled={!text.trim()}>Добавить</button>
         </form>
       )}
-      {view === "Дорожная карта" ? (
+      {view === "Дорожная карта" || view === "Контрольные точки" ? (
         <div className="road">
           {[...rows]
             .sort((a, b) => (a.date || "9999").localeCompare(b.date || "9999"))
@@ -193,15 +242,15 @@ export function Planner({ type }: { type: string }) {
                 <h3>
                   <Button
                     onClick={() =>
-                      task ? s.inspect(r.id, type) : s.open(r.id)
+                      task && !scope ? s.inspect(r.id, type) : s.open(r.id)
                     }
                     onDoubleClick={() => s.open(r.id)}
                   >
                     {s.title(r.id)}
                   </Button>
-                  {r.milestone}
+                  {r.milestone || r.meta?.milestone}
                 </h3>
-                {progress(r)}
+                {projects && progress(r)}
               </div>
             ))}
         </div>
@@ -237,14 +286,14 @@ export function Planner({ type }: { type: string }) {
                   <div
                     key={r.id}
                     className="tile"
-                    draggable
+                    draggable={!r.id.startsWith("github:")}
                     onDragStart={(e) =>
                       e.dataTransfer.setData("text/plain", r.id)
                     }
                   >
                     <Button
                       onClick={() =>
-                        task ? s.inspect(r.id, type) : s.open(r.id)
+                        task && !scope ? s.inspect(r.id, type) : s.open(r.id)
                       }
                       onDoubleClick={() => s.open(r.id)}
                     >
@@ -281,13 +330,18 @@ export function Planner({ type }: { type: string }) {
               "Срок",
               projects ? "Прогресс" : "Приоритет",
               "Статус",
-              ...(projects ? ["Участник", "Открытые задачи"] : []),
+              ...(scope
+                ? ["Дорожная карта", "Контрольные точки"]
+                : projects
+                  ? ["Участник", "Открытые задачи"]
+                  : []),
             ]}
           >
             {rows.map((r) => (
               <tr key={r.id}>
                 <td>
                   <Checkbox
+                    disabled={r.id.startsWith("github:")}
                     checked={selected.includes(r.id)}
                     onChange={() =>
                       select(
@@ -301,7 +355,7 @@ export function Planner({ type }: { type: string }) {
                 <td>
                   <Button
                     onClick={() =>
-                      task ? s.inspect(r.id, type) : s.open(r.id)
+                      task && !scope ? s.inspect(r.id, type) : s.open(r.id)
                     }
                     onDoubleClick={() => s.open(r.id)}
                   >
@@ -319,6 +373,7 @@ export function Planner({ type }: { type: string }) {
                 <td>{projects ? progress(r) : r.priority}</td>
                 <td>
                   <Button
+                    disabled={r.id.startsWith("github:")}
                     onClick={() => move(r, r.done ? states[0] : states[2])}
                   >
                     {r.done ? states[2] : r.status || states[0]}
@@ -330,8 +385,7 @@ export function Planner({ type }: { type: string }) {
                     <td>
                       {
                         s.data.filter(
-                          (x) =>
-                            x.type === "tasks" && x.project === r.id && !x.done,
+                          (x) => x.type === "tasks" && linked(r, x) && !x.done,
                         ).length
                       }
                     </td>
