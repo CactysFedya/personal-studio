@@ -89,6 +89,58 @@ class WorkspaceDeltaTest(unittest.TestCase):
                          dict(revision=7, demo=False, items=[item(x) for x in ["z","a","m"]]))
         self.assertEqual(self.api.get("/api/backup").json(), dict(items=[], demo=False))
 
+
+    def test_stale_migration_check_cannot_downgrade_schema(self):
+        # Deterministically interleave two connections: the first reads an old
+        # version, the second completes all migrations before the first locks.
+        from unittest.mock import patch
+        real_connect = sqlite3.connect
+        for stale_version in (0, 2):
+            with self.subTest(stale_version=stale_version):
+                path = Path(self.tmp.name) / f"race-{stale_version}.sqlite"
+                old = backend.database
+                backend.database = path
+                try:
+                    if stale_version == 2:
+                        with closing(real_connect(path)) as db, db:
+                            db.executescript("""
+                                CREATE TABLE records(id TEXT PRIMARY KEY,kind TEXT,due TEXT,payload TEXT NOT NULL);
+                                CREATE TABLE state(id INTEGER PRIMARY KEY,revision INTEGER NOT NULL,demo INTEGER NOT NULL);
+                                PRAGMA user_version=2;
+                            """)
+                    class StaleResult:
+                        def fetchone(self):
+                            return (stale_version,)
+
+                    class RacingConnection(sqlite3.Connection):
+                        triggered = False
+                        reads = 0
+
+                        def execute(self, sql, *args, **kwargs):
+                            cursor = super().execute(sql, *args, **kwargs)
+                            if sql == "PRAGMA user_version":
+                                self.reads += 1
+                                target = 1 if stale_version == 0 else 2
+                                if not self.triggered and self.reads == target:
+                                    self.triggered = True
+                                    self.assert_version = cursor.fetchone()[0]
+                                    cursor.close()
+                                    with closing(backend.connect()) as winner:
+                                        assert winner.execute("PRAGMA user_version").fetchone()[0] == 4
+                                    return StaleResult()
+                            return cursor
+
+                    lagging = real_connect(path, factory=RacingConnection)
+                    winner = real_connect(path)
+                    with patch("backend.sqlite3.connect", side_effect=[lagging, winner]):
+                        with closing(backend.connect()) as db:
+                            self.assertTrue(db.triggered)
+                            self.assertEqual(db.assert_version, stale_version)
+                            self.assertEqual(db.execute("PRAGMA user_version").fetchone()[0], 4)
+                            self.assertEqual(sum(row[1] == "position" for row in db.execute("PRAGMA table_info(records)")), 1)
+                finally:
+                    backend.database = old
+
     def patch(self, revision, **changes):
         return self.api.patch(f"/api/workspace?revision={revision}",
                               json={"demo": False, **changes})

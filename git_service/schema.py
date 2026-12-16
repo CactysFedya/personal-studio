@@ -25,6 +25,8 @@ def migrate(db):
     if db.execute("PRAGMA user_version").fetchone()[0] < 3:
         with db:
             db.execute("BEGIN IMMEDIATE")
+            if db.execute("PRAGMA user_version").fetchone()[0] >= 3:
+                return
             for sql in DDL:
                 db.execute(sql)
             db.execute("PRAGMA user_version=3")

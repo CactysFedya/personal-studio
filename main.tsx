@@ -288,7 +288,7 @@ function Shell() {
         </Dialog>
       )}
       <footer>
-        <Layers /> Personal Studio <span>v0.5</span>
+        <Layers /> Personal Studio <span>v0.5.1</span>
         {s.demo && (
           <button onClick={() => s.open("settings")}>Демоданные</button>
         )}

@@ -33,10 +33,11 @@ def connect():
     if db.execute("PRAGMA user_version").fetchone()[0] < 2:
         with db:
             db.execute("BEGIN IMMEDIATE")
-            db.execute("CREATE TABLE IF NOT EXISTS state (id INTEGER PRIMARY KEY CHECK(id=1), revision INTEGER NOT NULL, demo INTEGER NOT NULL)")
-            db.execute("CREATE TABLE IF NOT EXISTS records (id TEXT PRIMARY KEY, kind TEXT, due TEXT, payload TEXT NOT NULL)")
-            db.execute("CREATE INDEX IF NOT EXISTS by_due ON records(kind, due)")
-            db.execute("PRAGMA user_version=2")
+            if db.execute("PRAGMA user_version").fetchone()[0] < 2:
+                db.execute("CREATE TABLE IF NOT EXISTS state (id INTEGER PRIMARY KEY CHECK(id=1), revision INTEGER NOT NULL, demo INTEGER NOT NULL)")
+                db.execute("CREATE TABLE IF NOT EXISTS records (id TEXT PRIMARY KEY, kind TEXT, due TEXT, payload TEXT NOT NULL)")
+                db.execute("CREATE INDEX IF NOT EXISTS by_due ON records(kind, due)")
+                db.execute("PRAGMA user_version=2")
     db.execute("PRAGMA foreign_keys=ON")
     migrate(db)
     migrate_workspace(db)

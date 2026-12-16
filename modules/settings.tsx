@@ -470,7 +470,7 @@ export function Preferences() {
         </>
       )}
       {match("О приложении") && (
-        <p>Personal Studio 0.4 · Nodrix Engineering UI</p>
+        <p>Personal Studio 0.5.1 · Nodrix Engineering UI</p>
       )}
     </>
   );
