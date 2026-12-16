@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { seed, type RecordItem } from "./model";
+import { workspaceDelta } from "./workspace_delta";
 let revision = -1;
 let initial = "";
 let initialDemo = "";
@@ -31,57 +32,72 @@ export async function hydrate() {
       localStorage.removeItem("pending");
     }
     revision = remote.revision;
+    initial = JSON.stringify(remote.items ?? []);
+    initialDemo = revision ? JSON.stringify(remote.demo) : "";
     if (revision && !localStorage.pending) {
-      initial = JSON.stringify(remote.items);
       localStorage.items = initial;
-      initialDemo = localStorage.demo = JSON.stringify(remote.demo);
+      localStorage.demo = initialDemo;
       localStorage.revision = String(revision);
     }
   } catch (error) {
     console.warn(error);
   }
 }
-export function useRecords() {
+export function useRecords(demoEnabled: boolean) {
   const [data, set] = useState<RecordItem[]>(() =>
     localStorage.items
       ? JSON.parse(localStorage.items)
       : seed().map((r) => ({ ...r, demo: true })),
   );
+  const [stored, ack] = useState(data);
+  const dirty =
+    stored === data
+      ? []
+      : data.filter((x) => !stored.includes(x)).map((x) => x.id);
   const [status, report] = useState(revision < 0 ? "Локально" : "SQLite");
   useEffect(() => {
     const json = JSON.stringify(data);
+    const demo = JSON.stringify(demoEnabled);
     try {
       localStorage.items = json;
       if (
         initial === json &&
         !localStorage.pending &&
-        localStorage.demo === initialDemo
+        demo === initialDemo
       )
         return;
       localStorage.pending = "1";
     } catch {
       report("Ошибка локальной записи");
     }
-    if (revision < 0) return;
+    if (revision < 0) {
+      if (localStorage.items === json) ack(data);
+      return;
+    }
     report("Сохранение…");
     const timer = setTimeout(() => {
       queue = queue.then(async () => {
         try {
+          // Compute against the acknowledged baseline inside the queue.
+          // Earlier queued saves may have advanced the revision.
+          const changes = workspaceDelta(
+            JSON.parse(initial || "[]"),
+            data,
+            JSON.parse(demo),
+          );
           const res = await requestAPI("/api/workspace?revision=" + revision, {
-            method: "PUT",
+            method: "PATCH",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              items: data,
-              demo: JSON.parse(localStorage.demo || "true"),
-            }),
+            body: JSON.stringify(changes),
           });
           if (!res.ok) throw Error(String(res.status));
           revision = (await res.json()).revision;
           localStorage.revision = String(revision);
           initial = json;
-          initialDemo = localStorage.demo;
-          if (localStorage.items === json) {
+          initialDemo = demo;
+          if (localStorage.items === json && (localStorage.demo || "true") === demo) {
             localStorage.removeItem("pending");
+            ack(data);
             report("SQLite");
           }
         } catch (err) {
@@ -90,8 +106,8 @@ export function useRecords() {
       });
     }, 200);
     return () => clearTimeout(timer);
-  }, [data]);
-  return [data, set, status] as const;
+  }, [data, demoEnabled]);
+  return [data, set, status, dirty] as const;
 }
 export async function requestAPI(path: string, options: RequestInit = {}) {
   const native = (

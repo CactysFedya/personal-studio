@@ -1,7 +1,7 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "Personal Studio",
-  "version": "0.2.0",
+  "version": "0.5.1",
   "identifier": "org.personalstudio.desktop",
   "build": {
     "frontendDist": "../dist",

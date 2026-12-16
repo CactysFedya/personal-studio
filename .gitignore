@@ -17,3 +17,5 @@ preview.png
 *.log
 *.zip
 .DS_Store
+benchmark-results/
+.benchmark-baseline/

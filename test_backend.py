@@ -30,6 +30,12 @@ class SnapshotTest(unittest.TestCase):
             self.assertEqual(api.put(api_path+"?revision=0",json=data).status_code,409)
             self.assertEqual(api.get(api_path).json()["items"],data["items"])
 
+            data["items"][0]["meta"] = {"custom:Курс": "Первый"}
+            self.assertEqual(api.put(api_path+"?revision=1", json=data).status_code, 200)
+            self.assertEqual(api.post(path, json=data).status_code, 200)
+            self.assertEqual(api.get(path).json(), data)
+            self.assertEqual(api.get(api_path).json()["items"], data["items"])
+
     def test_legacy(self):
         import sqlite3
         with tempfile.TemporaryDirectory() as folder:
